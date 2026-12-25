@@ -15,37 +15,42 @@ import type { StandardScenario } from './schedules.scenarios';
 //       https://redwoodjs.com/docs/testing#testing-services
 // https://redwoodjs.com/docs/testing#jest-expect-type-considerations
 
+const signInAs = (id: string) => mockCurrentUser({ id, email: id });
+
 describe('schedules', () => {
-  scenario('returns all schedules', async (scenario: StandardScenario) => {
+  scenario('returns own schedules', async (scenario: StandardScenario) => {
+    signInAs(scenario.schedule.one.createdByUserId);
+    const created = await createSchedule({
+      input: { beginTimestamp: '2022-12-04T23:27:17.813Z' },
+    });
     const result = await schedules({});
 
-    expect(result.length).toEqual(Object.keys(scenario.schedule).length);
+    expect(result).toEqual([created]);
   });
 
   scenario('returns a single schedule', async (scenario: StandardScenario) => {
+    signInAs(scenario.schedule.one.createdByUserId);
     const result = await schedule({ id: scenario.schedule.one.id });
 
     expect(result).toEqual(scenario.schedule.one);
   });
 
   scenario('creates a schedule', async (scenario: StandardScenario) => {
-    mockCurrentUser({
-      id: scenario.schedule.two.createdByUserId,
-      email: scenario.schedule.two.createdByUserId,
-    });
-    const result = await createSchedule({
+    signInAs(scenario.schedule.two.createdByUserId);
+    const result = (await createSchedule({
       input: {
         beginTimestamp: '2022-12-04T23:27:17.813Z',
       },
-    });
+    })) as Schedule;
 
     expect(result.beginTimestamp).toEqual(new Date('2022-12-04T23:27:17.813Z'));
-    expect(result.createdByUser?.id).toEqual(
+    expect(result.createdByUserId).toEqual(
       scenario.schedule.two.createdByUserId,
     );
   });
 
   scenario('updates a schedule', async (scenario: StandardScenario) => {
+    signInAs(scenario.schedule.one.createdByUserId);
     const original = (await schedule({
       id: scenario.schedule.one.id,
     })) as Schedule;
@@ -58,6 +63,7 @@ describe('schedules', () => {
   });
 
   scenario('deletes a schedule', async (scenario: StandardScenario) => {
+    signInAs(scenario.schedule.one.createdByUserId);
     const original = (await deleteSchedule({
       id: scenario.schedule.one.id,
     })) as Schedule;

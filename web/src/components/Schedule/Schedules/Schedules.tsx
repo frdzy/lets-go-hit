@@ -7,6 +7,7 @@ import { routes } from '@redwoodjs/router';
 import { useMutation } from '@redwoodjs/web';
 import { toast } from '@redwoodjs/web/toast';
 
+import { useAuth } from 'src/auth';
 import { Details } from 'src/components/Details';
 import { Reference } from 'src/components/Reference';
 import { QUERY } from 'src/components/Schedule/SchedulesCell';
@@ -21,6 +22,7 @@ const DELETE_SCHEDULE_MUTATION = gql`
 `;
 
 const SchedulesList = ({ schedules }: FindSchedules) => {
+  const { currentUser } = useAuth();
   const [deleteSchedule] = useMutation(DELETE_SCHEDULE_MUTATION, {
     onCompleted: () => {
       toast.success('Schedule deleted');
@@ -56,6 +58,7 @@ const SchedulesList = ({ schedules }: FindSchedules) => {
             <tr key={schedule.id}>
               <td>
                 <Details
+                  canChange={schedule.createdByUser.id === currentUser?.id}
                   referenceTarget={{
                     ...schedule,
                     name: timeTag(schedule.beginTimestamp),

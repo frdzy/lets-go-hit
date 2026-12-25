@@ -15,16 +15,20 @@ import type { StandardScenario } from './confirmations.scenarios';
 //       https://redwoodjs.com/docs/testing#testing-services
 // https://redwoodjs.com/docs/testing#jest-expect-type-considerations
 
+const signInAs = (id: string) => mockCurrentUser({ id, email: id });
+
 describe('confirmations', () => {
-  scenario('returns all confirmations', async (scenario: StandardScenario) => {
+  scenario('returns own confirmations', async (scenario: StandardScenario) => {
+    signInAs(scenario.confirmation.one.playerId);
     const result = await confirmations();
 
-    expect(result.length).toEqual(Object.keys(scenario.confirmation).length);
+    expect(result).toEqual([scenario.confirmation.one]);
   });
 
   scenario(
     'returns a single confirmation',
     async (scenario: StandardScenario) => {
+      signInAs(scenario.confirmation.one.playerId);
       const result = await confirmation({ id: scenario.confirmation.one.id });
 
       expect(result).toEqual(scenario.confirmation.one);
@@ -32,10 +36,7 @@ describe('confirmations', () => {
   );
 
   scenario('creates a confirmation', async (scenario: StandardScenario) => {
-    mockCurrentUser({
-      id: scenario.confirmation.two.playerId,
-      email: scenario.confirmation.two.playerId,
-    });
+    signInAs(scenario.confirmation.two.playerId);
     const result = await createConfirmation({
       input: {
         scheduleId: scenario.confirmation.two.scheduleId,
@@ -47,6 +48,7 @@ describe('confirmations', () => {
   });
 
   scenario('updates a confirmation', async (scenario: StandardScenario) => {
+    signInAs(scenario.confirmation.one.playerId);
     const original = (await confirmation({
       id: scenario.confirmation.one.id,
     })) as Confirmation;
@@ -55,10 +57,12 @@ describe('confirmations', () => {
       input: { status: 'confirmed' },
     });
 
-    expect(result.playerId).toEqual(scenario.confirmation.two.playerId);
+    expect(result.playerId).toEqual(scenario.confirmation.one.playerId);
+    expect(result.status).toEqual('confirmed');
   });
 
   scenario('deletes a confirmation', async (scenario: StandardScenario) => {
+    signInAs(scenario.confirmation.one.playerId);
     const original = (await deleteConfirmation({
       id: scenario.confirmation.one.id,
     })) as Confirmation;

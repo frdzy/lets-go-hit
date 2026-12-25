@@ -105,21 +105,23 @@ const Schedule = ({ schedule }: Props) => {
           </tbody>
         </table>
       </div>
-      <nav className="rw-button-group">
-        <Link
-          to={routes.editSchedule({ id: schedule.id })}
-          className="rw-button rw-button-blue"
-        >
-          Edit
-        </Link>
-        <button
-          type="button"
-          className="rw-button rw-button-red"
-          onClick={() => onDeleteClick(schedule.id)}
-        >
-          Delete
-        </button>
-      </nav>
+      {schedule.createdByUser.id === currentUser.id && (
+        <nav className="rw-button-group">
+          <Link
+            to={routes.editSchedule({ id: schedule.id })}
+            className="rw-button rw-button-blue"
+          >
+            Edit
+          </Link>
+          <button
+            type="button"
+            className="rw-button rw-button-red"
+            onClick={() => onDeleteClick(schedule.id)}
+          >
+            Delete
+          </button>
+        </nav>
+      )}
     </>
   );
 };
