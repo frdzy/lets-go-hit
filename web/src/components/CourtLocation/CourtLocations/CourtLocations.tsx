@@ -7,6 +7,7 @@ import { routes } from '@redwoodjs/router';
 import { useMutation } from '@redwoodjs/web';
 import { toast } from '@redwoodjs/web/toast';
 
+import { useAuth } from 'src/auth';
 import { QUERY } from 'src/components/CourtLocation/CourtLocationsCell';
 import { CreatorReference } from 'src/components/CreatorReference';
 import { Details } from 'src/components/Details';
@@ -21,6 +22,7 @@ const DELETE_COURT_LOCATION_MUTATION = gql`
 `;
 
 const CourtLocationsList = ({ courtLocations }: FindCourtLocations) => {
+  const { currentUser } = useAuth();
   const [deleteCourtLocation] = useMutation(DELETE_COURT_LOCATION_MUTATION, {
     onCompleted: () => {
       toast.success('CourtLocation deleted');
@@ -57,6 +59,7 @@ const CourtLocationsList = ({ courtLocations }: FindCourtLocations) => {
             <tr key={courtLocation.id}>
               <td>
                 <Details
+                  canChange={courtLocation.addedBy?.id === currentUser?.id}
                   referenceTarget={courtLocation}
                   routeToDetails={(id) => routes.courtLocation({ id })}
                   routeToEdit={(id) => routes.editCourtLocation({ id })}

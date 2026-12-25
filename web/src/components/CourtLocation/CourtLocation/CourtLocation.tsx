@@ -7,7 +7,7 @@ import { Link, routes, navigate } from '@redwoodjs/router';
 import { useMutation } from '@redwoodjs/web';
 import { toast } from '@redwoodjs/web/toast';
 
-import {} from 'src/lib/formatters';
+import { useAuth } from 'src/auth';
 
 const DELETE_COURT_LOCATION_MUTATION = gql`
   mutation DeleteCourtLocationMutation($id: String!) {
@@ -22,6 +22,7 @@ interface Props {
 }
 
 const CourtLocation = ({ courtLocation }: Props) => {
+  const { currentUser } = useAuth();
   const [deleteCourtLocation] = useMutation(DELETE_COURT_LOCATION_MUTATION, {
     onCompleted: () => {
       toast.success('CourtLocation deleted');
@@ -71,21 +72,23 @@ const CourtLocation = ({ courtLocation }: Props) => {
           </tbody>
         </table>
       </div>
-      <nav className="rw-button-group">
-        <Link
-          to={routes.editCourtLocation({ id: courtLocation.id })}
-          className="rw-button rw-button-blue"
-        >
-          Edit
-        </Link>
-        <button
-          type="button"
-          className="rw-button rw-button-red"
-          onClick={() => onDeleteClick(courtLocation.id)}
-        >
-          Delete
-        </button>
-      </nav>
+      {courtLocation.addedById === currentUser?.id && (
+        <nav className="rw-button-group">
+          <Link
+            to={routes.editCourtLocation({ id: courtLocation.id })}
+            className="rw-button rw-button-blue"
+          >
+            Edit
+          </Link>
+          <button
+            type="button"
+            className="rw-button rw-button-red"
+            onClick={() => onDeleteClick(courtLocation.id)}
+          >
+            Delete
+          </button>
+        </nav>
+      )}
     </>
   );
 };

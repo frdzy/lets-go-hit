@@ -7,6 +7,7 @@ import { Link, routes, navigate } from '@redwoodjs/router';
 import { useMutation } from '@redwoodjs/web';
 import { toast } from '@redwoodjs/web/toast';
 
+import { useAuth } from 'src/auth';
 import { CreatorReference } from 'src/components/CreatorReference';
 import { Reference } from 'src/components/Reference';
 import { timeTag } from 'src/lib/formatters';
@@ -24,6 +25,7 @@ interface Props {
 }
 
 const Reservation = ({ reservation }: Props) => {
+  const { currentUser } = useAuth();
   const [deleteReservation] = useMutation(DELETE_RESERVATION_MUTATION, {
     onCompleted: () => {
       toast.success('Reservation deleted');
@@ -80,21 +82,23 @@ const Reservation = ({ reservation }: Props) => {
           </tbody>
         </table>
       </div>
-      <nav className="rw-button-group">
-        <Link
-          to={routes.editReservation({ id: reservation.id })}
-          className="rw-button rw-button-blue"
-        >
-          Edit
-        </Link>
-        <button
-          type="button"
-          className="rw-button rw-button-red"
-          onClick={() => onDeleteClick(reservation.id)}
-        >
-          Delete
-        </button>
-      </nav>
+      {reservation.byUser.id === currentUser?.id && (
+        <nav className="rw-button-group">
+          <Link
+            to={routes.editReservation({ id: reservation.id })}
+            className="rw-button rw-button-blue"
+          >
+            Edit
+          </Link>
+          <button
+            type="button"
+            className="rw-button rw-button-red"
+            onClick={() => onDeleteClick(reservation.id)}
+          >
+            Delete
+          </button>
+        </nav>
+      )}
     </>
   );
 };

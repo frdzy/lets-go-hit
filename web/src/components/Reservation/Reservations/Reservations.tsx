@@ -57,6 +57,7 @@ const ReservationsList = ({ reservations }: FindReservations) => {
             <tr key={reservation.id}>
               <td>
                 <Details
+                  canChange={true}
                   referenceTarget={getReferenceFromReservation(reservation)}
                   routeToDetails={(id) => routes.reservation({ id })}
                   routeToEdit={(id) => routes.editReservation({ id })}

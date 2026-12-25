@@ -4,9 +4,15 @@ import type {
   ScheduleRelationResolvers,
 } from 'types/graphql';
 
-import { db } from 'src/lib/db';
-import { getRequiredCurrentUser } from 'src/lib/post_auth';
 import { removeNulls } from '@redwoodjs/api';
+
+import { db } from 'src/lib/db';
+import {
+  requireOwnReservation,
+  requireRecord,
+  visibleSchedules,
+} from 'src/lib/permissions';
+import { getRequiredCurrentUser } from 'src/lib/post_auth';
 
 export const schedules: QueryResolvers['schedules'] = async (input) => {
   const currentUser = getRequiredCurrentUser();
@@ -32,16 +38,27 @@ export const schedules: QueryResolvers['schedules'] = async (input) => {
 };
 
 export const schedule: QueryResolvers['schedule'] = ({ id }) => {
-  return db.schedule.findUnique({
-    where: { id },
+  return db.schedule.findFirst({
+    where: { id, ...visibleSchedules(getRequiredCurrentUser().id) },
   });
 };
+
+const requireOwnSchedule = (id: string) =>
+  requireRecord(
+    db.schedule.findFirst({
+      where: { id, createdByUserId: getRequiredCurrentUser().id },
+    }),
+  );
 
 export const createSchedule: MutationResolvers['createSchedule'] = async ({
   input,
 }) => {
   const currentUser = getRequiredCurrentUser();
   const createdByUserId = currentUser.id;
+  // Everyone on a schedule sees its reservation, so only the owner attaches one.
+  if (input.reservationId) {
+    await requireOwnReservation(input.reservationId);
+  }
   const result = await db.schedule.create({
     data: { ...input, createdByUserId },
   });
@@ -55,10 +72,14 @@ export const createSchedule: MutationResolvers['createSchedule'] = async ({
   return result;
 };
 
-export const updateSchedule: MutationResolvers['updateSchedule'] = ({
+export const updateSchedule: MutationResolvers['updateSchedule'] = async ({
   id,
   input,
 }) => {
+  const schedule = await requireOwnSchedule(id);
+  if (input.reservationId && input.reservationId !== schedule.reservationId) {
+    await requireOwnReservation(input.reservationId);
+  }
   return db.schedule.update({
     data: removeNulls(input),
     where: { id },
@@ -68,6 +89,7 @@ export const updateSchedule: MutationResolvers['updateSchedule'] = ({
 export const deleteSchedule: MutationResolvers['deleteSchedule'] = async ({
   id,
 }) => {
+  await requireOwnSchedule(id);
   await db.confirmation.deleteMany({
     where: {
       scheduleId: id,

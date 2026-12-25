@@ -15,6 +15,9 @@ import type { StandardScenario } from './courtLocations.scenarios';
 //       https://redwoodjs.com/docs/testing#testing-services
 // https://redwoodjs.com/docs/testing#jest-expect-type-considerations
 
+const signInAs = (id: string | null) =>
+  mockCurrentUser({ id: id ?? '', email: id ?? '' });
+
 describe('courtLocations', () => {
   scenario('returns all courtLocations', async (scenario: StandardScenario) => {
     const result = await courtLocations();
@@ -32,10 +35,7 @@ describe('courtLocations', () => {
   );
 
   scenario('creates a courtLocation', async (scenario: StandardScenario) => {
-    mockCurrentUser({
-      id: scenario.courtLocation.two.addedById,
-      email: scenario.courtLocation.two.addedById,
-    });
+    signInAs(scenario.courtLocation.two.addedById);
     const result = await createCourtLocation({
       input: { name: 'String' },
     });
@@ -44,6 +44,7 @@ describe('courtLocations', () => {
   });
 
   scenario('updates a courtLocation', async (scenario: StandardScenario) => {
+    signInAs(scenario.courtLocation.one.addedById);
     const original = (await courtLocation({
       id: scenario.courtLocation.one.id,
     })) as CourtLocation;
@@ -56,6 +57,7 @@ describe('courtLocations', () => {
   });
 
   scenario('deletes a courtLocation', async (scenario: StandardScenario) => {
+    signInAs(scenario.courtLocation.one.addedById);
     const original = (await deleteCourtLocation({
       id: scenario.courtLocation.one.id,
     })) as CourtLocation;

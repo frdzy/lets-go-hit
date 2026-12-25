@@ -1,7 +1,7 @@
 export const schema = gql`
   type User {
     id: ID!
-    email: String!
+    email: String
     name: String
     courtLocationsAdded: [CourtLocation]!
     reservations: [Reservation]!
@@ -12,7 +12,6 @@ export const schema = gql`
 
   type Query {
     userCount: Int! @skipAuth
-    users: [User!]! @requireAuth
     user(id: ID!): User @requireAuth
   }
 

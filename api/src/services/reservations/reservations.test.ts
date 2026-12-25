@@ -15,16 +15,20 @@ import type { StandardScenario } from './reservations.scenarios';
 //       https://redwoodjs.com/docs/testing#testing-services
 // https://redwoodjs.com/docs/testing#jest-expect-type-considerations
 
+const signInAs = (id: string) => mockCurrentUser({ id, email: id });
+
 describe('reservations', () => {
-  scenario('returns all reservations', async (scenario: StandardScenario) => {
+  scenario('returns own reservations', async (scenario: StandardScenario) => {
+    signInAs(scenario.reservation.one.byUserId);
     const result = await reservations();
 
-    expect(result.length).toEqual(Object.keys(scenario.reservation).length);
+    expect(result).toEqual([scenario.reservation.one]);
   });
 
   scenario(
     'returns a single reservation',
     async (scenario: StandardScenario) => {
+      signInAs(scenario.reservation.one.byUserId);
       const result = await reservation({ id: scenario.reservation.one.id });
 
       expect(result).toEqual(scenario.reservation.one);
@@ -32,10 +36,7 @@ describe('reservations', () => {
   );
 
   scenario('creates a reservation', async (scenario: StandardScenario) => {
-    mockCurrentUser({
-      id: scenario.reservation.two.byUserId,
-      email: scenario.reservation.two.byUserId,
-    });
+    signInAs(scenario.reservation.two.byUserId);
     const result = await createReservation({
       input: {
         beginTimestamp: '2022-12-04T23:41:24.663Z',
@@ -53,6 +54,7 @@ describe('reservations', () => {
   });
 
   scenario('updates a reservation', async (scenario: StandardScenario) => {
+    signInAs(scenario.reservation.one.byUserId);
     const original = (await reservation({
       id: scenario.reservation.one.id,
     })) as Reservation;
@@ -65,6 +67,7 @@ describe('reservations', () => {
   });
 
   scenario('deletes a reservation', async (scenario: StandardScenario) => {
+    signInAs(scenario.reservation.one.byUserId);
     const original = (await deleteReservation({
       id: scenario.reservation.one.id,
     })) as Reservation;

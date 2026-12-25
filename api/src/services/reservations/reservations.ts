@@ -7,6 +7,12 @@ import type {
 import { removeNulls } from '@redwoodjs/api';
 
 import { db } from 'src/lib/db';
+import {
+  requireOwnReservation,
+  requireRecord,
+  visibleReservations,
+  visibleSchedules,
+} from 'src/lib/permissions';
 import { getRequiredCurrentUser } from 'src/lib/post_auth';
 
 export const reservations: QueryResolvers['reservations'] = async () => {
@@ -24,19 +30,19 @@ export const reservations: QueryResolvers['reservations'] = async () => {
 export const openReservations: QueryResolvers['openReservations'] = async ({
   fromScheduleSearch,
 }) => {
+  const currentUser = getRequiredCurrentUser();
   const results = [];
   if (fromScheduleSearch) {
-    const fromSchedule = await db.schedule.findFirstOrThrow({
-      where: {
-        id: fromScheduleSearch,
-      },
-      include: { reservation: true },
-    });
+    const fromSchedule = await requireRecord(
+      db.schedule.findFirst({
+        where: { id: fromScheduleSearch, ...visibleSchedules(currentUser.id) },
+        include: { reservation: true },
+      }),
+    );
     if (fromSchedule.reservation) {
       results.push(fromSchedule.reservation);
     }
   }
-  const currentUser = getRequiredCurrentUser();
   const fromUser = await db.reservation.findMany({
     where: {
       byUserId: currentUser.id,
@@ -56,8 +62,8 @@ export const openReservations: QueryResolvers['openReservations'] = async ({
 };
 
 export const reservation: QueryResolvers['reservation'] = ({ id }) => {
-  return db.reservation.findUnique({
-    where: { id },
+  return db.reservation.findFirst({
+    where: { id, ...visibleReservations(getRequiredCurrentUser().id) },
   });
 };
 
@@ -85,23 +91,22 @@ export const createReservation: MutationResolvers['createReservation'] =
     return reservation;
   };
 
-export const updateReservation: MutationResolvers['updateReservation'] = ({
-  id,
-  input,
-}) => {
-  return db.reservation.update({
-    data: removeNulls(input),
-    where: { id },
-  });
-};
+export const updateReservation: MutationResolvers['updateReservation'] =
+  async ({ id, input }) => {
+    await requireOwnReservation(id);
+    return db.reservation.update({
+      data: removeNulls(input),
+      where: { id },
+    });
+  };
 
-export const deleteReservation: MutationResolvers['deleteReservation'] = ({
-  id,
-}) => {
-  return db.reservation.delete({
-    where: { id },
-  });
-};
+export const deleteReservation: MutationResolvers['deleteReservation'] =
+  async ({ id }) => {
+    await requireOwnReservation(id);
+    return db.reservation.delete({
+      where: { id },
+    });
+  };
 
 export const Reservation: ReservationRelationResolvers = {
   courtLocation: (_obj, { root }) => {
@@ -117,6 +122,6 @@ export const Reservation: ReservationRelationResolvers = {
   schedules: (_obj, { root }) => {
     return db.reservation
       .findUniqueOrThrow({ where: { id: root?.id } })
-      .schedules();
+      .schedules({ where: visibleSchedules(getRequiredCurrentUser().id) });
   },
 };
