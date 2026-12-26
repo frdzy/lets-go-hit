@@ -14,11 +14,7 @@ export default defineConfig({
     observability: { redactQueryString: true, logs: { enabled: true } },
     // The app sees only the values listed here. lib/env.ts checks them.
     env: {
-      HYPERDRIVE: bindings.hyperdrive({
-        // Not a secret. Create it once with: pnpm cf hyperdrive create
-        id: process.env.HYPERDRIVE_ID ?? "00000000000000000000000000000000",
-        dev: { connectionString: process.env.DATABASE_URL ?? "postgres://run:setup@127.0.0.1:5432/first" },
-      }),
+      DATABASE_URL: bindings.secret(),
       SESSION_SECRET: bindings.secret(),
       DEV_SIGN_IN: bindings.text(process.env.DEV_SIGN_IN ?? "false"),
       RESEND_API_KEY: bindings.secret(),

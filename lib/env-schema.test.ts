@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { parseEnv } from "./env-schema.ts";
 
 const good = {
-  HYPERDRIVE: { connectionString: "postgres://localhost/app" },
+  DATABASE_URL: "postgres://localhost/app",
   SESSION_SECRET: "a".repeat(32),
   DEV_SIGN_IN: "false",
   RESEND_URL: "https://api.example.com/emails",
@@ -23,7 +23,7 @@ test("the email key can be missing or empty", () => {
 test("names every bad setting and prints no value", () => {
   const read = () => parseEnv({ SESSION_SECRET: "too-short", DEV_SIGN_IN: "yes" });
   expect(read).toThrow(
-    "Missing or wrong settings: HYPERDRIVE, SESSION_SECRET, DEV_SIGN_IN, RESEND_URL, EMAIL_FROM",
+    "Missing or wrong settings: DATABASE_URL, SESSION_SECRET, DEV_SIGN_IN, RESEND_URL, EMAIL_FROM",
   );
   expect(read).not.toThrow("too-short");
 });
