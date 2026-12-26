@@ -19,6 +19,11 @@ export default defineConfig({
       }),
       SESSION_SECRET: bindings.secret(),
       DEV_SIGN_IN: bindings.text(process.env.DEV_SIGN_IN ?? "false"),
+      RESEND_API_KEY: bindings.secret(),
+      RESEND_URL: bindings.text(process.env.RESEND_URL ?? "https://api.resend.com/emails"),
+      EMAIL_FROM: bindings.text(
+        process.env.EMAIL_FROM ?? "Let's Go Play Tennis <noreply@invites.letsgoplaytennis.app>",
+      ),
     },
   }),
 });
