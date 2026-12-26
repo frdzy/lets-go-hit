@@ -30,9 +30,19 @@ To set or change a secret, add `--secrets-file <file>.json` to the deploy. Keep 
 
 Resend must show the sender's domain as verified, or nobody gets a sign-in code. In Cloudflare's DNS, keep the `invites` records as "DNS only", or email stops. For another sender, set `EMAIL_FROM` in the shell before the deploy.
 
+## Previews
+
+Each push to a branch builds a preview, and Cloudflare puts its link on the pull request. Only Fred can open it. Sign in there with a code by email.
+
+- Each branch has its own database, on a Neon branch that holds only previews. `scripts/preview.ts` makes it, applies the migrations and adds sample data to the account of `PREVIEW_EMAIL`.
+- A push to main deletes the databases of branches that are gone. It never deploys the live app.
+- The settings are in Cloudflare, under Workers & Pages > lets-go-hit > Settings > Builds. They are not the live ones.
+- In Neon, never use "Reset from parent" on the branch for previews. It brings back the live data.
+
 ## Next
 
 - [ ] Remove what is left of the RedwoodJS app in the database: the old columns in `"User"` and the table `"UserCredential"`.
 - [ ] Put Hyperdrive between the Worker and Postgres. It keeps connections open, so a request does not wait for a new one. Create it with the direct address, and use its binding in `db/client.ts` in place of `DATABASE_URL`.
+- [ ] Limit the key of the Cloudflare build to one Worker, once Workers Builds takes such a key. Today the key can change every Worker in the account, with the live app, and code in any branch of this repository can use it. Only a separate Cloudflare account would prevent that, and it is too much work for what it protects now. So we accept this risk: only collaborators can push, and there are no real users yet. Decide again when either changes.
 - [ ] Invite a player by email
 - [ ] "Attach" feature to search for a reservation

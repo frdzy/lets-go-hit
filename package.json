@@ -18,6 +18,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "DEV_SIGN_IN=false cf deploy",
+    "preview:deploy": "node scripts/preview.ts deploy",
+    "preview:cleanup": "node scripts/preview.ts cleanup",
     "types": "cf workers types",
     "typecheck": "pnpm types && tsc",
     "lint": "eslint .",
