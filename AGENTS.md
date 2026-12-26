@@ -83,7 +83,8 @@ TanStack ships guides for agents that match the installed version. Read the one 
 - Put queries in `db/queries.ts` and take `db` first, so a test can pass a transaction. Name the test `*.db.test.ts`.
 - Every query for a person's data must also match their user id. The rules are at the top of `db/queries.ts`. Test a new query with the owner, a player and someone who does not take part.
 - The first tables come from the RedwoodJS app and keep its names. `db/existing-data.db.test.ts` checks that its data survives the migrations.
-- Only a deploy changes production: `pnpm db:migrate:production`, with the address in the shell. All other commands refuse a database on another machine.
+- A merge to main changes production: Cloudflare runs `pnpm production:deploy`, which applies the migrations and then deploys. All other database commands, except those for previews, refuse a database on another machine.
+- The live app keeps running the old code while a migration runs, and also when the deploy after it fails. So each migration must work with the old code too.
 - A new column that code needs goes live before that code. Remove a column only after no code uses it.
 
 ### Sign-in

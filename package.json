@@ -18,6 +18,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "DEV_SIGN_IN=false cf deploy",
+    "production:deploy": "pnpm db:migrate:production && pnpm run deploy && pnpm preview:cleanup",
     "preview:deploy": "node scripts/preview.ts deploy",
     "preview:cleanup": "node scripts/preview.ts cleanup",
     "types": "cf workers types",

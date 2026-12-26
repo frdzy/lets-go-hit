@@ -1,8 +1,9 @@
 /**
- * Runs in Cloudflare Workers Builds, for each push.
+ * Runs in Cloudflare Workers Builds, for each push. A push to main also deploys the live app before
+ * the cleanup, see production:deploy in package.json.
  *
  *   deploy    make the branch's own database ready, then deploy its preview
- *   cleanup   for main: delete the databases of branches that are gone. Deploys nothing.
+ *   cleanup   for main: delete the databases of branches that are gone
  *
  * The build's settings in Cloudflare hold the PREVIEW_ values. They are not the live ones.
  */
@@ -29,7 +30,7 @@ function setting(name: string) {
 
 async function deploy() {
   const branch = setting("WORKERS_CI_BRANCH");
-  if (branch === "main") throw new Error("main has no preview. Its command is: pnpm preview:cleanup");
+  if (branch === "main") throw new Error("main has no preview. Its command is: pnpm production:deploy");
   const secrets = {
     SESSION_SECRET: setting("PREVIEW_SESSION_SECRET"),
     RESEND_API_KEY: setting("PREVIEW_RESEND_API_KEY"),

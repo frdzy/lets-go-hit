@@ -5,12 +5,13 @@
 | Part | Owns | Must never know |
 | --- | --- | --- |
 | GitHub | The code, pull requests, who can open one, the browser tests | Any key for Cloudflare, Neon or Resend |
-| Preview build (Cloudflare Workers Builds) | Running the preview script for each push, and the link on the pull request | The login of the live database, the live session secret, a Neon API key |
+| Preview build (Cloudflare Workers Builds) | Running the preview script for each push to a branch, and the link on the pull request | The login of the live database, the live session secret, a Neon API key |
+| Live build (Cloudflare Workers Builds) | For each push to main: the migrations of the live database, the deploy of the live app, then the cleanup of previews | The live session secret, the live Resend key, whether the tests on GitHub passed |
 | Preview script (`scripts/preview.ts`) | The database of one branch, the deploy of its preview, and removing databases of branches that are gone | Any database whose name does not start with `preview_` |
 | Previews (of the Worker `lets-go-hit`) | One running copy of the app for each branch | The live database, the live session secret |
 | Preview databases (a Neon branch) | One database for each git branch | Data of real people |
 | Access (Cloudflare) | Who can open the previews | Accounts in the app |
-| Live app (the Worker `lets-go-hit`) | letsgoplaytennis.app | Previews |
+| Live app (the Worker `lets-go-hit`) | letsgoplaytennis.app | Previews, the direct address of the live database |
 | Live database (a Neon branch) | Data of real people | Previews |
 | Resend | Sending the sign-in codes | Whether a preview or the live app asks |
 
@@ -71,32 +72,50 @@ sequenceDiagram
 
 ### Fred merges, and the change goes live
 
-1. GitHub adds the change to main, and deletes the branch.
-2. Preview build runs the preview script for main. It deploys nothing.
-3. Preview script asks GitHub which branches exist, and deletes the preview databases of all others.
-4. Fred, or an agent that he asks, applies the migrations to the live database.
-5. Fred, or an agent that he asks, deploys the live app with `pnpm run deploy`.
+1. GitHub lets Fred merge when the tests passed on a branch that is up to date with main. It adds the change to main, and deletes the branch.
+2. GitHub tells the live build about the push.
+3. Live build applies new migrations to the live database.
+4. Live build deploys the live app.
+5. Live build runs the preview script, which asks GitHub which branches exist and deletes the preview databases of all others.
 
-Does not touch: Access, Resend
+Does not touch: Preview build, Access, Resend
 
 ```mermaid
 sequenceDiagram
     actor F as Fred
     participant G as GitHub
-    participant B as Preview build
-    participant S as Preview script
-    participant D as Preview databases
+    participant B as Live build
     participant L as Live database
     participant W as Live app
-    F->>G: merge
+    participant S as Preview script
+    participant D as Preview databases
+    F->>G: merge, after the tests pass
     G->>B: push to main
-    B->>S: run, for main
+    B->>L: apply migrations
+    B->>W: deploy
+    B->>S: run the cleanup
     S->>G: which branches exist?
     S->>D: delete the databases of the others
-    F->>L: apply migrations
-    F->>W: deploy
+```
+
+### A migration fails after a merge
+
+1. Live build applies new migrations to the live database, and one fails. The live database takes back all of them.
+2. Live build stops. The live app keeps the version that it had.
+3. Live build shows the failure on the commit in GitHub.
+
+Does not touch: Preview build, Preview script, Preview databases, Access, Resend
+
+```mermaid
+sequenceDiagram
+    participant B as Live build
+    participant L as Live database
+    participant G as GitHub
+    B->>L: apply migrations
+    L-->>B: error, nothing changed
+    B->>G: failure on the commit
 ```
 
 ## Last reviewed
 
-2026-12-26, against `docs/superpowers/specs/2026-12-26-previews-design.md`.
+2026-12-26, against `docs/superpowers/specs/2026-12-26-auto-deploy-design.md`.

@@ -17,7 +17,7 @@ Cloud agents open pull requests from machines that Fred cannot reach. Fred wants
 
 - Agents do not test on previews. On their own machine they run `scripts/setup.sh`, a local Postgres, and the unit and database tests. Cloud agents don't have guaranteed access to a browser, so steps that need one are best-effort there. Use a browser if the machine offers one, do not install one, and say what was not checked. The browser tests on GitHub are the gate.
 - Previews have no sample sign-in. Fred signs in with a code by email.
-- Merging does not deploy production.
+- How the live app is deployed. That is in [the design for it](2026-12-26-auto-deploy-design.md).
 
 ## Approaches
 
@@ -35,7 +35,7 @@ Cloud agents open pull requests from machines that Fred cannot reach. Fred wants
 4. **Access:** Cloudflare Access covers previews only and lets in only Fred. It is on before a preview has an address.
 5. **Database:** one Neon branch for all previews, in the same project as production. It holds one database for each git branch, such as `preview_instant_feedback_1a2b`. Its login has its own password. The script creates the database if it is missing, applies the migrations, and adds sample schedules, reservations and courts to the account of the address in `PREVIEW_EMAIL`, a setting of the build. Two pull requests can build at the same time.
 6. **Secrets:** the build in Cloudflare holds the login of the preview branch, a session secret and a Resend key. The first two are not the ones from production. The build never holds a Neon API key, because the narrowest one covers the whole project, with production. The script gives each preview the address of its own database.
-7. **Production:** a merge never deploys the live app. A push to main starts a build too, but its command only deletes the databases of git branches that are gone. Cloudflare's default command would deploy, so it must be replaced. Fred, or an agent that he asks, applies migrations and then runs `pnpm run deploy`, as in the README.
+7. **Production:** a push to main starts a build with its own settings. After it deploys the live app, it deletes the databases of git branches that are gone.
 
 ## What can still go wrong
 
@@ -66,7 +66,6 @@ A Neon branch for each pull request would need a Neon API key in the build, and 
 - Someone who is not signed in to Access sees only its sign-in page.
 - A record made in a preview is in its own database, and not in production or another preview.
 - A pull request with a migration works without a step by hand.
-- A merge to main does not change the live app.
 - A cloud agent has run `scripts/setup.sh`, `pnpm check:unit`, `pnpm db:check` and `pnpm test:db` on its own machine. Done on 2026-12-26, in the session of #23.
 - The browser tests on GitHub pass without a retry, because they are the gate for cloud agents.
 
