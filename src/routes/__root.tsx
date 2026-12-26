@@ -13,7 +13,8 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "stylesheet", href: styles },
-      { rel: "icon", href: "/favicon.png" },
+      { rel: "icon", href: "/favicon.png", sizes: "32x32" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
     ],
   }),
   // Each visitor sees their own pages, so never cache one.
