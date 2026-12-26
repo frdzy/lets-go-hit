@@ -1,7 +1,7 @@
 import { addSchedule, updateSchedule } from "../server/schedules.functions.ts";
 import { ActionForm } from "./action-form.tsx";
 import { useTimeText } from "./time.tsx";
-import { button, SelectField, TimeField } from "./ui.tsx";
+import { SelectField, SubmitButton, TimeField } from "./ui.tsx";
 
 type Reservation = { id: string; beginTimestamp: Date; court: string };
 type Props = {
@@ -14,7 +14,11 @@ export function ScheduleForm({ open, schedule }: Props) {
   const timeText = useTimeText();
   const current = schedule?.reservation;
   return (
-    <ActionForm action={schedule ? updateSchedule : addSchedule} className="space-y-4">
+    <ActionForm
+      action={schedule ? updateSchedule : addSchedule}
+      problem="Could not save this. Try again."
+      className="space-y-4"
+    >
       {schedule && <input type="hidden" name="id" value={schedule.id} />}
       <TimeField label="Begin" name="beginTimestamp" at={schedule?.beginTimestamp} />
       <SelectField label="Reservation" name="reservationId" defaultValue={current?.id}>
@@ -25,7 +29,7 @@ export function ScheduleForm({ open, schedule }: Props) {
           </option>
         ))}
       </SelectField>
-      <button className={button}>Save</button>
+      <SubmitButton>Save</SubmitButton>
     </ActionForm>
   );
 }

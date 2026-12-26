@@ -26,7 +26,7 @@ function Court() {
             Edit
           </Link>
           {!court.booked && (
-            <DeleteButton id={court.id} action={deleteCourt} question={`Delete ${court.name}?`} />
+            <DeleteButton id={court.id} name={court.name} list="/court-locations" action={deleteCourt} />
           )}
         </div>
       )}

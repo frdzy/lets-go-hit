@@ -1,13 +1,49 @@
 import { useHydrated } from "@tanstack/react-router";
-import type { ComponentProps, ReactNode } from "react";
+import { createContext, use, type ComponentProps, type ReactNode } from "react";
 import { toFieldValue } from "./time.tsx";
 
-export const button =
-  "inline-block rounded-md bg-green-800 px-4 py-2 font-medium text-white dark:bg-green-300 dark:text-neutral-950";
-export const plainButton = "inline-block rounded-md border border-current/25 px-4 py-2 font-medium";
+/*
+ * One look for each meaning:
+ * - filled or with a border: it does something
+ * - underlined: it opens another page
+ * - tinted: the page or list that is open now
+ */
+const press = "active:opacity-75 disabled:cursor-default disabled:opacity-60";
+export const button = `inline-block rounded-md bg-green-800 px-4 py-2 font-medium text-white dark:bg-green-300 dark:text-neutral-950 ${press}`;
+export const plainButton = `inline-block rounded-md border border-current/25 px-4 py-2 font-medium ${press}`;
 export const link = "underline underline-offset-4";
+export const tab =
+  "rounded-md px-3 py-2 font-medium hover:bg-current/5 active:opacity-75 aria-[current=page]:bg-green-800/15 aria-[current=page]:text-green-900 dark:aria-[current=page]:bg-green-300/20 dark:aria-[current=page]:text-green-200";
 
 const field = "w-full rounded-md border border-current/25 bg-transparent px-3 py-2";
+
+const Spinner = ({ className }: { className: string }) => (
+  <span
+    aria-hidden
+    className={`block animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:[animation-duration:4s] ${className}`}
+  />
+);
+
+/** In place of what the server has not sent yet. */
+export const Loading = () => (
+  <div role="status" aria-label="Loading" className="py-12">
+    <Spinner className="mx-auto size-8" />
+  </div>
+);
+
+/** True while the server works on the form around it. */
+export const Busy = createContext(false);
+
+/** Shows a spinner and takes no second click while its form is busy. Keeps its size. */
+export function SubmitButton({ className = button, children, ...props }: ComponentProps<"button">) {
+  const busy = use(Busy);
+  return (
+    <button {...props} className={`relative ${className}`} disabled={busy} aria-busy={busy}>
+      <span className={busy ? "opacity-0" : undefined}>{children}</span>
+      {busy && <Spinner className="absolute inset-0 m-auto size-5" />}
+    </button>
+  );
+}
 
 export function Heading({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (

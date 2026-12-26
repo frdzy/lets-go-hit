@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ActionForm } from "../components/action-form.tsx";
+import { useChanges } from "../components/changes.tsx";
 import { DeleteButton } from "../components/delete-button.tsx";
 import { Time } from "../components/time.tsx";
-import { button, Details, Heading, link, nameOr } from "../components/ui.tsx";
+import { button, Details, Heading, link, nameOr, SubmitButton } from "../components/ui.tsx";
 import { confirmSchedule, deleteSchedule, getSchedule } from "../server/schedules.functions.ts";
 
 export const Route = createFileRoute("/schedules/$id/")({
@@ -11,7 +12,12 @@ export const Route = createFileRoute("/schedules/$id/")({
 });
 
 function Schedule() {
-  const { id, reservation, players, ...schedule } = Route.useLoaderData();
+  const { id, reservation, ...schedule } = Route.useLoaderData();
+  const { shows } = useChanges();
+  const players = schedule.players.map((player) => ({
+    ...player,
+    confirmed: player.confirmed || (player.me && shows("confirmed", id)),
+  }));
   return (
     <>
       <Heading title={<Time at={schedule.beginTimestamp} />} />
@@ -41,9 +47,13 @@ function Schedule() {
       />
       <div className="flex gap-4">
         {players.some(({ me, confirmed }) => me && !confirmed) && (
-          <ActionForm action={confirmSchedule}>
+          <ActionForm
+            action={confirmSchedule}
+            instant={{ kind: "confirmed", id }}
+            problem="Could not confirm. Try again."
+          >
             <input type="hidden" name="id" value={id} />
-            <button className={button}>Confirm</button>
+            <SubmitButton>Confirm</SubmitButton>
           </ActionForm>
         )}
         {schedule.mine && (
@@ -51,7 +61,7 @@ function Schedule() {
             <Link to="/schedules/$id/edit" params={{ id }} className={button}>
               Edit
             </Link>
-            <DeleteButton id={id} action={deleteSchedule} question="Delete this schedule?" />
+            <DeleteButton id={id} name="this schedule" list="/" action={deleteSchedule} />
           </>
         )}
       </div>

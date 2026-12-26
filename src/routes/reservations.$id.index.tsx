@@ -36,7 +36,7 @@ function Reservation() {
           <Link to="/reservations/$id/edit" params={{ id }} className={button}>
             Edit
           </Link>
-          <DeleteButton id={id} action={deleteReservation} question="Delete this reservation?" />
+          <DeleteButton id={id} name="this reservation" list="/reservations" action={deleteReservation} />
         </div>
       )}
     </>

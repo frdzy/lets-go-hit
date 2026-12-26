@@ -1,12 +1,13 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState, type SubmitEvent } from "react";
 import { ActionForm } from "../components/action-form.tsx";
-import { button, Heading, link, plainButton, TextField } from "../components/ui.tsx";
-import { getMe, getSampleUsers, signIn } from "../server/account.functions.ts";
+import { Busy, Heading, link, plainButton, SubmitButton, TextField } from "../components/ui.tsx";
+import { getSampleUsers, signIn } from "../server/account.functions.ts";
 
 export const Route = createFileRoute("/login")({
-  loader: async () => {
-    if (await getMe()) throw redirect({ to: "/" });
+  // The page around it has asked for the person already.
+  loader: async ({ parentMatchPromise }) => {
+    if ((await parentMatchPromise).loaderData) throw redirect({ to: "/" });
     return getSampleUsers();
   },
   component: Login,
@@ -75,12 +76,13 @@ function Login() {
           <TextField key="email" label="Email" name="email" type="email" autoComplete="email" required />
         )}
         {problem && <p role="alert">{problem}</p>}
-        <button className={button} disabled={pending}>
-          {email ? "Sign in" : "Email me a code"}
-        </button>
+        <Busy value={pending}>
+          <SubmitButton>{email ? "Sign in" : "Email me a code"}</SubmitButton>
+        </Busy>
         {email && (
           <button
             type="button"
+            disabled={pending}
             className={`${link} ml-4`}
             onClick={() => {
               setEmail("");
@@ -93,13 +95,14 @@ function Login() {
       </form>
 
       {sampleUsers.length > 0 && !email && (
-        <ActionForm action={signIn} className="mt-12 flex flex-wrap gap-2">
+        <div className="mt-12 flex flex-wrap gap-2">
           {sampleUsers.map((user) => (
-            <button key={user.email} name="email" value={user.email} className={plainButton}>
-              {user.name}
-            </button>
+            <ActionForm key={user.email} action={signIn} reload>
+              <input type="hidden" name="email" value={user.email} />
+              <SubmitButton className={plainButton}>{user.name}</SubmitButton>
+            </ActionForm>
           ))}
-        </ActionForm>
+        </div>
       )}
     </div>
   );
