@@ -3,7 +3,7 @@ import { useState, type ComponentProps, type SubmitEvent } from "react";
 import { useChanges, type Change } from "./changes.tsx";
 import { Busy } from "./ui.tsx";
 
-type Action = ((options: { data: FormData }) => Promise<unknown>) & { url: string };
+type Action = ((options: { data: FormData; fetch?: typeof fetch }) => Promise<unknown>) & { url: string };
 
 /** A date field has no time zone, and the server cannot know the person's. The browser does. */
 function addTimeZones(form: HTMLFormElement, data: FormData) {
@@ -11,9 +11,12 @@ function addTimeZones(form: HTMLFormElement, data: FormData) {
     data.set(field.name, field.value && new Date(field.value).toISOString());
 }
 
+/** The browser finishes this call also when the person closes or reloads the page. */
+const lastingFetch: typeof fetch = (input, init) => fetch(input, { ...init, keepalive: true });
+
 /** Calls the server. Gives the page that it sends the person to, if any. */
-async function call(action: Action, data: FormData) {
-  const answer = await action({ data }).catch((error: unknown) => {
+async function call(action: Action, data: FormData, lasting: boolean) {
+  const answer = await action({ data, fetch: lasting ? lastingFetch : undefined }).catch((error: unknown) => {
     if (isRedirect(error)) return error;
     throw error;
   });
@@ -65,7 +68,8 @@ export function ActionForm({
       if (instant.to) void router.navigate({ to: instant.to });
     }
     try {
-      const next = await call(action, data);
+      // An instant change looks done already, so the person may leave before the server has it.
+      const next = await call(action, data, !!instant);
       if (reload) return window.location.assign("/");
       if (instant && next?.options.to === instant.to) {
         await router.invalidate();

@@ -42,6 +42,16 @@ async function hold(page: Page, method: "GET" | "POST") {
   };
 }
 
+/**
+ * Leaves the page before the server has answered, then loads it until it shows the change.
+ * A change that got lost never shows.
+ */
+const reloadUntil = (page: Page, shows: () => Promise<void>) =>
+  expect(async () => {
+    await page.reload();
+    await shows();
+  }).toPass();
+
 test("a new person signs in with a code and gives a name", async ({ page }) => {
   const email = `${unique("New")}@Example.com`;
   await page.goto("/");
@@ -143,7 +153,9 @@ test("a player sees a schedule and confirms, but cannot change it", async ({ pag
     await expect(page.getByText("Gus (you): confirmed")).toBeVisible();
     await expect(confirm).toBeHidden();
     await letGo("go");
-    await page.reload();
+    await reloadUntil(page, () =>
+      expect(page.getByText("Gus (you): confirmed")).toBeVisible({ timeout: 1000 }),
+    );
   }
   await expect(page.getByText("Gus (you): confirmed")).toBeVisible();
 
@@ -219,9 +231,10 @@ test("each click shows something before the server answers", async ({ page }) =>
   await expect(main(page).getByRole("listitem").first()).toBeVisible();
   await expect(inList).toBeHidden();
   await letGo("go");
-  await page.reload();
-  await expect(main(page).getByRole("listitem").first()).toBeVisible();
-  await expect(inList).toBeHidden();
+  await reloadUntil(page, async () => {
+    await expect(main(page).getByRole("listitem").first()).toBeVisible();
+    await expect(inList).toBeHidden({ timeout: 1000 });
+  });
 });
 
 test("past schedules and long lists fit the screen", async ({ page }) => {
