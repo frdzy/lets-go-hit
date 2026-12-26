@@ -14,7 +14,7 @@ Sign in as Empty, Olive, Gus or Large. Read `AGENTS.md` for the rest.
 
 ## Deploy
 
-The app runs at [lets-go-hit.fuzzyflare.workers.dev](https://lets-go-hit.fuzzyflare.workers.dev), with its database on Neon and its email through Resend.
+The app's address is [letsgoplaytennis.app](https://letsgoplaytennis.app). It runs on Cloudflare Workers, with its database on Neon and its email through Resend.
 
 1. Sign in to Cloudflare: `pnpm exec cf auth login`
 2. If there are new migrations, apply them first: `DATABASE_URL_UNPOOLED='<direct address>' pnpm db:migrate:production`. Try them on a copy of the database before that.
@@ -32,7 +32,7 @@ Resend must show the sender's domain as verified, or nobody gets a sign-in code.
 
 ## Go live
 
-letsgoplaytennis.app still shows the RedwoodJS app on Netlify. It uses the same database. `netlify.toml` stops new builds there, so a merge does not replace it.
+Until these steps are done, letsgoplaytennis.app shows the RedwoodJS app on Netlify, and this app has a temporary address: [lets-go-hit.fuzzyflare.workers.dev](https://lets-go-hit.fuzzyflare.workers.dev). Both use the same database. `netlify.toml` stops new builds there, so a merge does not replace it.
 
 1. Move the domain's DNS from Porkbun to Cloudflare with the same records. The site stays on Netlify. Keep the three `invites` records as "DNS only", or email stops.
 2. Point `letsgoplaytennis.app` and `www` to the Worker, with `domains` in `cloudflare.config.ts`. Delete their Netlify records first.
