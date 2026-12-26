@@ -1,4 +1,3 @@
-# The RedwoodJS app is still live on Netlify. This stops new builds there, so the last one stays.
-# Remove this file when letsgoplaytennis.app points to Cloudflare.
+# Stops new builds on Netlify, so the last one of the RedwoodJS app stays there as a way back.
 [build]
   ignore = "exit 0"
