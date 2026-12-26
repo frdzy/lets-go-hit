@@ -10,7 +10,13 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deleteOldPreviews, pooled, preparePreview, previewDatabase } from "./lib/preview-databases.ts";
+import {
+  addSampleData,
+  deleteOldPreviews,
+  pooled,
+  preparePreview,
+  previewDatabase,
+} from "./lib/preview-databases.ts";
 
 const REPOSITORY = "https://github.com/frdzy/lets-go-hit.git";
 const root = join(import.meta.dirname, "..");
@@ -30,6 +36,7 @@ async function deploy() {
   };
   const name = previewDatabase(branch);
   const { url, isNew } = await preparePreview(setting("PREVIEW_DATABASE_URL"), name, join(root, "drizzle"));
+  if (process.env.PREVIEW_EMAIL) await addSampleData(url, process.env.PREVIEW_EMAIL);
   console.log(`${isNew ? "New database" : "Database"} ready: ${name}`);
 
   // JSON, because in the .env format the values of the shell win over the file.

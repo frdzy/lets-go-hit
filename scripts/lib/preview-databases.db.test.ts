@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { deleteOldPreviews, preparePreview, previewDatabase } from "./preview-databases.ts";
+import { addSampleData, deleteOldPreviews, preparePreview, previewDatabase } from "./preview-databases.ts";
 
 const server = process.env.TEST_DATABASE_URL!;
 const drizzle = join(import.meta.dirname, "../../drizzle");
@@ -66,6 +66,20 @@ test("a new branch gets a migrated database, and the next push keeps its records
   expect((await prepare("one")).isNew).toBe(false);
   expect(await query(`select id from "User"`, name)).toEqual([{ id: "u" }]);
   expect(await query("select * from more", name)).toEqual([]);
+});
+
+test("sample data belongs to the person who opens the preview, and is added once", async () => {
+  const { url } = await prepare("one");
+  const name = previewDatabase("one", prefix);
+  await addSampleData(url, "Me@Example.com");
+  const mine = `select count(*)::int as count from "Schedule" s join "User" u on u.id = s."createdByUserId"
+    where u.email = 'me@example.com'`;
+  expect(await query(mine, name)).toEqual([{ count: 1 }]);
+
+  await query(`delete from "Confirmation"`, name);
+  await addSampleData(url, "me@example.com");
+  expect(await query(`select count(*)::int as count from "User"`, name)).toEqual([{ count: 4 }]);
+  expect(await query(`select id from "Confirmation"`, name)).toEqual([]);
 });
 
 test("a migration that changed after it ran starts the database again", async () => {

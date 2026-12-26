@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import pg from "pg";
+import { seed } from "../../db/seed.ts";
+import { users } from "../../db/schema.ts";
 
 /** Nothing here creates or deletes a database whose name starts in another way. */
 const PREFIX = "preview_";
@@ -88,6 +91,17 @@ export async function preparePreview(server: string, name: string, migrationsFol
     await connected(url, (preview) => migrate(drizzle(preview), { migrationsFolder }));
     return { url, isNew };
   });
+}
+
+/** Fills a database that has no people yet. Olive's account goes to `email`, which can get a sign-in code. */
+export async function addSampleData(url: string, email: string) {
+  await connected(url, (client) =>
+    drizzle(client).transaction(async (tx) => {
+      if ((await tx.select({ id: users.id }).from(users).limit(1)).length) return;
+      await seed(tx);
+      await tx.update(users).set({ email: email.toLowerCase() }).where(eq(users.email, "olive@example.com"));
+    }),
+  );
 }
 
 /** Deletes the databases of branches that are gone. `branches` holds all that still exist. */
