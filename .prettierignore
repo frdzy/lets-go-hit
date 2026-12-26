@@ -1,0 +1,13 @@
+pnpm-lock.yaml
+*.md
+dist/
+.output/
+.wxt/
+.astro/
+.cloudflare/
+.tanstack/
+routeTree.gen.ts
+drizzle/
+test-results/
+playwright-report/
+.claude/worktrees/
