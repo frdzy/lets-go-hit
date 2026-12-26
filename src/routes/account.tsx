@@ -1,11 +1,12 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ActionForm } from "../components/action-form.tsx";
-import { button, Heading, TextField } from "../components/ui.tsx";
-import { getMe, saveName } from "../server/account.functions.ts";
+import { Heading, SubmitButton, TextField } from "../components/ui.tsx";
+import { saveName } from "../server/account.functions.ts";
 
 export const Route = createFileRoute("/account")({
-  loader: async () => {
-    const me = await getMe();
+  // The page around it has asked for the person already.
+  loader: async ({ parentMatchPromise }) => {
+    const me = (await parentMatchPromise).loaderData;
     if (!me) throw redirect({ to: "/login" });
     return me;
   },
@@ -17,7 +18,7 @@ function Account() {
   return (
     <>
       <Heading title={me.name ? "Your account" : "What is your name?"} />
-      <ActionForm action={saveName} className="space-y-4">
+      <ActionForm action={saveName} problem="Could not save this. Try again." className="space-y-4">
         <TextField
           label="Name"
           name="name"
@@ -26,7 +27,7 @@ function Account() {
           maxLength={200}
           required
         />
-        <button className={button}>Save</button>
+        <SubmitButton>Save</SubmitButton>
       </ActionForm>
     </>
   );

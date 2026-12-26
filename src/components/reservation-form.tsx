@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { addReservation, updateReservation } from "../server/reservations.functions.ts";
 import { ActionForm } from "./action-form.tsx";
-import { button, SelectField, TimeField } from "./ui.tsx";
+import { button, SelectField, SubmitButton, TimeField } from "./ui.tsx";
 
 type Props = {
   courts: { id: string; name: string }[];
@@ -16,7 +16,11 @@ export function ReservationForm({ courts, reservation }: Props) {
       </Link>
     );
   return (
-    <ActionForm action={reservation ? updateReservation : addReservation} className="space-y-4">
+    <ActionForm
+      action={reservation ? updateReservation : addReservation}
+      problem="Could not save this. Try again."
+      className="space-y-4"
+    >
       {reservation && <input type="hidden" name="id" value={reservation.id} />}
       <TimeField label="Begin" name="beginTimestamp" at={reservation?.beginTimestamp} />
       <TimeField label="End" name="endTimestamp" at={reservation?.endTimestamp} />
@@ -27,7 +31,7 @@ export function ReservationForm({ courts, reservation }: Props) {
           </option>
         ))}
       </SelectField>
-      <button className={button}>Save</button>
+      <SubmitButton>Save</SubmitButton>
     </ActionForm>
   );
 }

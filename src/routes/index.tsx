@@ -1,20 +1,53 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { z } from "zod";
+import { useChanges } from "../components/changes.tsx";
 import { Time } from "../components/time.tsx";
-import { button, Heading, link, List, nameOr } from "../components/ui.tsx";
+import { button, Heading, link, List, Loading, nameOr, tab } from "../components/ui.tsx";
 import { getHome } from "../server/schedules.functions.ts";
+import { Route as Root } from "./__root.tsx";
 
 export const Route = createFileRoute("/")({
-  // The addresses of the old app, such as /?type=myPast.
-  validateSearch: z.object({ type: z.enum(["myUpcoming", "myPast"]).optional().catch(undefined) }),
-  loaderDeps: ({ search }) => ({ type: search.type ?? "myUpcoming" }),
+  // The addresses of the old app. All but /?type=myPast show what comes next.
+  validateSearch: z.object({ type: z.literal("myPast").optional().catch(undefined) }),
+  loaderDeps: ({ search }) => ({ type: search.type ?? ("myUpcoming" as const) }),
   loader: ({ deps }) => getHome({ data: deps.type }),
   component: Home,
+  pendingComponent: Pending,
 });
 
+const Page = ({ children }: { children: ReactNode }) => (
+  <>
+    <Heading title="Schedules">
+      <Link to="/schedules/new" className={button}>
+        New schedule
+      </Link>
+    </Heading>
+    <div className="mb-4 flex gap-1">
+      {([undefined, "myPast"] as const).map((type) => (
+        <Link key={type ?? ""} to="/" search={{ type }} activeOptions={{ exact: true }} className={tab}>
+          {type ? "Past" : "Upcoming"}
+        </Link>
+      ))}
+    </div>
+    {children}
+  </>
+);
+
+function Pending() {
+  // A visitor gets another start page, so do not promise a list yet.
+  return Root.useLoaderData() ? (
+    <Page>
+      <Loading />
+    </Page>
+  ) : (
+    <Loading />
+  );
+}
+
 function Home() {
-  const schedules = Route.useLoaderData();
-  const { type = "myUpcoming" } = Route.useSearch();
+  const { shows } = useChanges();
+  const schedules = Route.useLoaderData()?.filter(({ id }) => !shows("deleted", id));
 
   if (!schedules)
     return (
@@ -27,24 +60,7 @@ function Home() {
     );
 
   return (
-    <>
-      <Heading title="Schedules">
-        <Link to="/schedules/new" className={button}>
-          New schedule
-        </Link>
-      </Heading>
-      <div className="mb-4 flex gap-6">
-        {(["myUpcoming", "myPast"] as const).map((each) => (
-          <Link
-            key={each}
-            to="/"
-            search={{ type: each === "myPast" ? each : undefined }}
-            className={each === type ? link : undefined}
-          >
-            {each === "myPast" ? "Past" : "Upcoming"}
-          </Link>
-        ))}
-      </div>
+    <Page>
       {schedules.length === 0 ? (
         <p>No schedules yet</p>
       ) : (
@@ -57,13 +73,16 @@ function Home() {
               {schedule.reservation && <div className="break-words">{schedule.reservation.court}</div>}
               <div className="break-words">
                 {schedule.players
-                  .map(({ name, confirmed }) => `${nameOr(name)}${confirmed ? "" : " (invited)"}`)
+                  .map(
+                    ({ name, me, confirmed }) =>
+                      `${nameOr(name)}${confirmed || (me && shows("confirmed", schedule.id)) ? "" : " (invited)"}`,
+                  )
                   .join(", ")}
               </div>
             </li>
           ))}
         </List>
       )}
-    </>
+    </Page>
   );
 }

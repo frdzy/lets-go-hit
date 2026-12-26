@@ -1,21 +1,35 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { button, Heading, link, List } from "../components/ui.tsx";
+import type { ReactNode } from "react";
+import { useChanges } from "../components/changes.tsx";
+import { button, Heading, link, List, Loading } from "../components/ui.tsx";
 import { getCourts } from "../server/courts.functions.ts";
 
 export const Route = createFileRoute("/court-locations/")({
   loader: () => getCourts(),
   component: Courts,
+  pendingComponent: () => (
+    <Page>
+      <Loading />
+    </Page>
+  ),
 });
 
+const Page = ({ children }: { children: ReactNode }) => (
+  <>
+    <Heading title="Courts">
+      <Link to="/court-locations/new" className={button}>
+        New court
+      </Link>
+    </Heading>
+    {children}
+  </>
+);
+
 function Courts() {
-  const courts = Route.useLoaderData();
+  const { shows } = useChanges();
+  const courts = Route.useLoaderData().filter(({ id }) => !shows("deleted", id));
   return (
-    <>
-      <Heading title="Courts">
-        <Link to="/court-locations/new" className={button}>
-          New court
-        </Link>
-      </Heading>
+    <Page>
       {courts.length === 0 ? (
         <p>No courts yet</p>
       ) : (
@@ -30,6 +44,6 @@ function Courts() {
           ))}
         </List>
       )}
-    </>
+    </Page>
   );
 }
