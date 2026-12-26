@@ -41,6 +41,7 @@ Use the `ship` skill to send finished work.
 ## Look
 - No gray explanation text.
 - Add a tooltip only for something advanced that people cannot guess.
+- One look for each meaning, see `src/components/ui.tsx`. Filled or with a border: it does something. Underlined: it opens another page. Tinted: the page that is open now.
 
 ## Web app
 TanStack Start on Cloudflare Workers, with React, Tailwind and Drizzle.
@@ -65,6 +66,8 @@ TanStack ships guides for agents that match the installed version. Read the one 
 - The browser gets everything that a server function returns, also what the page does not show. Return only the fields that the page needs.
 - Every server function that reads or changes a person's data must call `requireUser` first. Anyone can call one without the page.
 - Send forms with `src/components/action-form.tsx`. It adds the time zone to a date, because the server does not know it.
+- Each click shows something at once, because an answer can take a second. Use `SubmitButton` in a form. It shows a spinner and takes no second click.
+- Give `ActionForm` an `instant` change when it is safe to take back, such as a delete or a confirm. Never for something that the person typed: a refusal would lose it. A page that shows the record reads the change with `useChanges`.
 - Show a time with `src/components/time.tsx`, so people see it in their own time zone.
 - For a record that is missing or not the person's, answer with `found()` from `src/server/form.ts`. The page then says "Page not found" in both cases.
 - `src/start.ts` refuses calls from other sites and hides error messages from the browser. Keep both.
