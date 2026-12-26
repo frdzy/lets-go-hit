@@ -35,9 +35,9 @@ jobs:
       - run: scripts/setup.sh
       - run: pnpm check:ci
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: browser-tests
           path: |
             **/playwright-report/
             **/test-results/

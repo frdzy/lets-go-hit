@@ -15,7 +15,7 @@ description: Send finished work as a pull request. Use when the change is done a
    pnpm db:generate && pnpm db:reset
    ```
    If you wrote SQL by hand in the old file, copy it to the new one. Then commit.
-4. **Run the gate.** `pnpm check:ci`. Fix what fails. Do not push before it passes.
+4. **Run the gate.** `pnpm check:ci`. Fix what fails. Do not push before it passes. On a machine without a browser, run `pnpm check:quick`, push, and wait for the browser tests on GitHub.
 5. **Push.** `git push --force-with-lease -u origin HEAD`
 6. **Open the pull request** with `gh pr create`. Say what changes for a person who uses the app, then how. Add a screenshot for a visible change.
 

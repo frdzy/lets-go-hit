@@ -13,7 +13,7 @@ Take the first that exists:
 2. The `tool:` line in `~/.config/agent-browser.md`. Follow its `notes:` line too.
 3. The default: `playwright-cli`
 
-This is the person's own choice. Do not change it, and do not commit it. If their tool is not available, for example on a cloud machine, use `playwright-cli` and say so.
+This is the person's own choice. Do not change it, and do not commit it. If their tool is not available, use `playwright-cli` and say so. If the machine has no browser at all, for example a cloud machine, do not install one. Say what you did not check, and look at the screenshots of the browser tests on GitHub: `gh run download <run> -n browser-tests`.
 
 ## 2. Open this checkout's address
 

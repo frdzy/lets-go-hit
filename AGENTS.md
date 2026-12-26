@@ -10,6 +10,7 @@ Then `pnpm dev` starts the app at the address that setup printed.
 | --- | --- |
 | `pnpm check:unit` | After each change. Takes seconds. |
 | `pnpm check:ci` | Before you push. Runs everything that CI runs. |
+| `pnpm check:quick` | Before you push, on a machine without a browser. Then wait for CI. |
 | `pnpm format` | When the format check fails. |
 
 Run the type check and the build one after the other. They write to the same folders.
@@ -31,6 +32,8 @@ Use the `ship` skill to send finished work.
 ## Browser
 - After a visible change, use the `check-ui` skill. Tell your subagents to do the same.
 - Browser tests are the gate. See the `run-e2e` skill.
+- A cloud agent may have no browser. Use one if the machine offers it, do not install one, and say what you did not check. GitHub runs the browser tests on each pull request and keeps a screenshot of the end of each test: `gh run download <run> -n browser-tests`.
+- Previews on Cloudflare are for the person. Do not try to open one.
 
 ## Code
 - Use pnpm, never npm or yarn.
