@@ -28,20 +28,11 @@ To set or change a secret, add `--secrets-file <file>.json` to the deploy. Keep 
 | `SESSION_SECRET` | At least 32 random characters |
 | `RESEND_API_KEY` | A key that can send from `invites.letsgoplaytennis.app` |
 
-Resend must show the sender's domain as verified, or nobody gets a sign-in code. For another sender, set `EMAIL_FROM` in the shell before the deploy.
-
-## Go live
-
-Until these steps are done, letsgoplaytennis.app shows the RedwoodJS app on Netlify, and this app has a temporary address: [lets-go-hit.fuzzyflare.workers.dev](https://lets-go-hit.fuzzyflare.workers.dev). Both use the same database. `netlify.toml` stops new builds there, so a merge does not replace it.
-
-1. Move the domain's DNS from Porkbun to Cloudflare with the same records. The site stays on Netlify. Keep the three `invites` records as "DNS only", or email stops.
-2. Point `letsgoplaytennis.app` and `www` to the Worker, with `domains` in `cloudflare.config.ts`. Delete their Netlify records first.
-3. Sign in at letsgoplaytennis.app. To go back, remove the two names from the Worker and add the Netlify records again.
-
-Then remove `netlify.toml`, the old columns in `"User"` and the table `"UserCredential"`.
+Resend must show the sender's domain as verified, or nobody gets a sign-in code. In Cloudflare's DNS, keep the `invites` records as "DNS only", or email stops. For another sender, set `EMAIL_FROM` in the shell before the deploy.
 
 ## Next
 
+- [ ] Remove what is left of the RedwoodJS app in the database: the old columns in `"User"` and the table `"UserCredential"`.
 - [ ] Put Hyperdrive between the Worker and Postgres. It keeps connections open, so a request does not wait for a new one. Create it with the direct address, and use its binding in `db/client.ts` in place of `DATABASE_URL`.
 - [ ] Invite a player by email
 - [ ] "Attach" feature to search for a reservation
