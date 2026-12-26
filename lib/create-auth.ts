@@ -4,6 +4,7 @@ import { emailOTP } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import type { Db } from "../db/queries.ts";
 import { accounts, rateLimits, sessions, users, verifications } from "../db/schema.ts";
+import { log } from "./log.ts";
 
 export const CODE_MINUTES = 10;
 
@@ -26,6 +27,13 @@ export const createAuth = ({ db, origin, secret, sendCode }: Options) =>
     baseURL: origin,
     secret,
     telemetry: { enabled: false },
+    // Its own logger prints errors as they are, and those can hold an email address.
+    logger: {
+      log(level, message, ...details) {
+        if (level === "error") log.error("auth.failed", details.find((it) => it instanceof Error) ?? message);
+        else log.warn("auth.warning", { message });
+      },
+    },
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: {

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "choices": {
+    "stage": "MVP, single user",
+    "planning": "discovery and decision docs, architecture-review",
+    "data": "Postgres with Drizzle, already there",
+    "worktrees": "the project's own setup scripts, kept",
+    "git": "one branch for each worktree, rebase, squash, already there",
+    "attribution": "none",
+    "tests": "unit, database and browser, already there",
+    "hosting": "Cloudflare Workers, already there",
+    "logging": "small logger with Cloudflare's logs",
+    "vendors": "Cloudflare and Resend as copied skills, TanStack as a link"
+  },
+  "notYet": [
+    "logging: alerts",
+    "vendors: Better Auth"
+  ],
+  "files": {
+    "lib/log.ts": {
+      "from": "logger/lib/log.ts",
+      "hash": "8f61c3bb9b110f2a2a51aaac0c8b56910fbecddc59a3b8782e817510338afdf0"
+    }
+  },
+  "userSkills": []
+}
