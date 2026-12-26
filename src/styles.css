@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    @apply bg-white text-neutral-950 antialiased dark:bg-neutral-950 dark:text-neutral-50;
+  }
+  button {
+    @apply cursor-pointer;
+  }
+}
