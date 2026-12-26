@@ -19,5 +19,10 @@ playwright-report/
 .claude/worktrees/
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Working notes of agent plugins
+.superpowers/
+.agents/tasks/queue/
+
 .playwright-cli/
 .DS_Store

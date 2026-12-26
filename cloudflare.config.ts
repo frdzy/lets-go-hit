@@ -10,6 +10,8 @@ export default defineConfig({
     name: pkg.name.replace(/^@/, "").replace(/[^a-zA-Z0-9]+/g, "-"),
     entrypoint: "@tanstack/react-start/server-entry",
     compatibilityDate: "2026-12-22",
+    // Keeps the logs of the deployed app. The part of an address after ? is left out.
+    observability: { redactQueryString: true, logs: { enabled: true } },
     // The app sees only the values listed here. lib/env.ts checks them.
     env: {
       HYPERDRIVE: bindings.hyperdrive({

@@ -45,6 +45,8 @@ Use the `ship` skill to send finished work.
 ## Web app
 TanStack Start on Cloudflare Workers, with React, Tailwind and Drizzle.
 
+TanStack ships guides for agents that match the installed version. Read the one for your task in `node_modules/@tanstack/react-start/skills/` or `node_modules/@tanstack/react-router/skills/`.
+
 | Folder | Holds |
 | --- | --- |
 | `src/routes/` | Pages. The file name is the address. |
@@ -83,3 +85,25 @@ TanStack Start on Cloudflare Workers, with React, Tailwind and Drizzle.
 - People sign in with a code by email. Better Auth makes and checks the code and the session, see `lib/create-auth.ts`.
 - Only two of its calls answer to the browser. Add a path to `isOpenPath` before you use another one.
 - Resend sends the email. Without `RESEND_API_KEY`, `pnpm dev` prints the code. The browser tests use `tests/e2e/mailbox.ts`.
+
+<!-- microkitch:begin -->
+
+## How we work
+
+Stage: MVP, single user
+
+### Planning
+- If `docs/handoff.md` exists, read it first and follow it. Delete it when its last step is done. If you stop partway, rewrite it for the next session.
+- When the person says "checkpoint", or a discussion settles: update `docs/discovery.md`, add settled choices to `docs/decisions.md`, then propose a commit.
+- Keep the person's own words for problems and intent. Mark your proposals as proposals until the person accepts them.
+- After the person approves a design, run the `architecture-review` skill before you write a plan. This rule wins over a skill that says to go straight to the plan.
+
+### Logs
+- Use `lib/log.ts`: `log.info("reservation.created", { reservationId })`, `log.error("mail.failed", error)`, and `timed("mail.send", () => send())` for a call to a vendor.
+- Log what a person did and what failed: sign-in, each change of data, each call to a vendor, each background job.
+- Never log an email address, a name, a sign-in code, a token or the content of a form. The logger removes some of them, but only as a second guard.
+- To find a problem, read the logs before you add new output. With `pnpm dev` on, `POST` SQL to the dev server:
+  `curl -s <address>/cdn-cgi/local/explorer/api/local/observability/query -H "content-type: application/json" -d '{"sql": "SELECT message FROM logs ORDER BY ts_ms DESC LIMIT 20"}'`
+- All events of one request have the same `requestId`. A person sees the same data at `/cdn-cgi/local/explorer`.
+
+<!-- microkitch:end -->

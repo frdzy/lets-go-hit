@@ -1,5 +1,11 @@
 import { isNotFound, isRedirect } from "@tanstack/react-router";
 import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
+import { log, withRequest } from "../lib/log.ts";
+
+/** Every event of one request has the same ID. Cloudflare's own logs have it too, as the ray ID. */
+const nameRequest = createMiddleware().server(({ next, request }) =>
+  withRequest(request.headers.get("cf-ray") ?? crypto.randomUUID(), () => next()),
+);
 
 /** Refuses a call to a server function that comes from another site. */
 const sameSiteOnly = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === "serverFn" });
@@ -13,13 +19,13 @@ const hideErrors = createMiddleware({ type: "function" }).server(async ({ next }
     return await next();
   } catch (error) {
     if (error instanceof Response || isRedirect(error) || isNotFound(error)) throw error;
-    console.error(error);
+    log.error("server_function.failed", error);
     // eslint-disable-next-line preserve-caught-error -- The cause would go to the browser too.
     throw new Error("Something went wrong.");
   }
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [sameSiteOnly],
+  requestMiddleware: [nameRequest, sameSiteOnly],
   functionMiddleware: [hideErrors],
 }));

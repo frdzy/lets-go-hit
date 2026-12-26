@@ -1,4 +1,9 @@
 pnpm-lock.yaml
+# Copies. Formatting one would count as an edit.
+skills-lock.json
+.microkitch.json
+lib/log.ts
+.claude/skills/
 *.md
 dist/
 .output/
