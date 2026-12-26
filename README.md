@@ -16,11 +16,21 @@ Sign in as Empty, Olive, Gus or Large. Read `AGENTS.md` for the rest.
 
 The app's address is [letsgoplaytennis.app](https://letsgoplaytennis.app). It runs on Cloudflare Workers, with its database on Neon and its email through Resend.
 
-1. Sign in to Cloudflare: `pnpm exec cf auth login`
-2. If there are new migrations, apply them first: `DATABASE_URL_UNPOOLED='<direct address>' pnpm db:migrate:production`. Try them on a copy of the database before that.
-3. Deploy: `pnpm run deploy`
+Each merge to main goes live. GitHub tells Cloudflare about the push, and Cloudflare runs `pnpm production:deploy`:
 
-To set or change a secret, add `--secrets-file <file>.json` to the deploy. Keep the file outside this folder, and delete it after. Use JSON, not the `.env` format: there, the local values in `.env.local` win over the file.
+1. Apply new migrations to the live database. If one fails, nothing is deployed and the version that is live stays.
+2. Deploy the app.
+3. Delete the databases of previews whose branch is gone. If only this fails, the build is red but the new version is live.
+
+Cloudflare does not wait for the tests on GitHub. So GitHub lets a pull request merge only when its `check` job passes and the branch is up to date with main.
+
+The build settings are in Cloudflare, under Workers & Pages > lets-go-hit > Settings > Builds. The production ones hold `DATABASE_URL_UNPOOLED`, the direct address from Neon, without `-pooler` in its host. Never add it to the preview ones.
+
+- **To undo a release**, revert its pull request. This does not undo a migration.
+- **To stop these deploys**, set the production deploy command to `pnpm preview:cleanup`.
+- **To deploy from your own machine**, sign in with `pnpm exec cf auth login`, then run `pnpm run deploy`. A change of `domains` in `cloudflare.config.ts` needs this, before the merge, because the key of the build cannot change domains. It does not apply migrations: `DATABASE_URL_UNPOOLED='<direct address>' pnpm db:migrate:production` does.
+
+To set or change a secret, deploy from your own machine and add `--secrets-file <file>.json`. Keep the file outside this folder, and delete it after. Use JSON, not the `.env` format: there, the local values in `.env.local` win over the file.
 
 | Secret | Value |
 | --- | --- |
@@ -28,15 +38,15 @@ To set or change a secret, add `--secrets-file <file>.json` to the deploy. Keep 
 | `SESSION_SECRET` | At least 32 random characters |
 | `RESEND_API_KEY` | A key that can send from `invites.letsgoplaytennis.app` |
 
-Resend must show the sender's domain as verified, or nobody gets a sign-in code. In Cloudflare's DNS, keep the `invites` records as "DNS only", or email stops. For another sender, set `EMAIL_FROM` in the shell before the deploy.
+Resend must show the sender's domain as verified, or nobody gets a sign-in code. In Cloudflare's DNS, keep the `invites` records as "DNS only", or email stops. For another sender, change the default of `EMAIL_FROM` in `cloudflare.config.ts`.
 
 ## Previews
 
 Each push to a branch builds a preview, and Cloudflare puts its link on the pull request. Only Fred can open it. Sign in there with a code by email.
 
 - Each branch has its own database, on a Neon branch that holds only previews. `scripts/preview.ts` makes it, applies the migrations and adds sample data to the account of `PREVIEW_EMAIL`.
-- A push to main deletes the databases of branches that are gone. It never deploys the live app.
-- The settings are in Cloudflare, under Workers & Pages > lets-go-hit > Settings > Builds. They are not the live ones.
+- A push to main deletes the databases of branches that are gone.
+- The settings are in Cloudflare, in the same place as the live ones, but separate from them.
 - In Neon, never use "Reset from parent" on the branch for previews. It brings back the live data.
 
 ## Next
