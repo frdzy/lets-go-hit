@@ -24,6 +24,8 @@ export const Route = createRootRoute({
   component: Root,
 });
 
+const tab = "underline-offset-8 aria-[current=page]:underline";
+
 function Root() {
   const me = Route.useLoaderData();
   return (
@@ -52,6 +54,13 @@ function Root() {
               </Link>
             )}
           </header>
+          {me && (
+            <nav className="flex gap-6 border-b border-current/15 pb-4 font-medium">
+              <Link to="/court-locations" className={tab}>
+                Courts
+              </Link>
+            </nav>
+          )}
           <main className="py-8">
             <Outlet />
           </main>

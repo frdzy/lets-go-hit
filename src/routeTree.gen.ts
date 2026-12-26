@@ -16,7 +16,12 @@ import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as CourtLocationsIndexRouteImport } from './routes/court-locations.index'
+import { Route as CourtLocationsNewRouteImport } from './routes/court-locations.new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
+import { Route as CourtLocationsIdIndexRouteImport } from './routes/court-locations.$id.index'
+import { Route as CourtLocationsIdNameRouteImport } from './routes/court-locations.$id.$name'
+import { Route as CourtLocationsIdEditRouteImport } from './routes/court-locations.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -53,9 +58,34 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CourtLocationsIndexRoute = CourtLocationsIndexRouteImport.update({
+  id: '/court-locations/',
+  path: '/court-locations/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CourtLocationsNewRoute = CourtLocationsNewRouteImport.update({
+  id: '/court-locations/new',
+  path: '/court-locations/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CourtLocationsIdIndexRoute = CourtLocationsIdIndexRouteImport.update({
+  id: '/court-locations/$id/',
+  path: '/court-locations/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CourtLocationsIdNameRoute = CourtLocationsIdNameRouteImport.update({
+  id: '/court-locations/$id/$name',
+  path: '/court-locations/$id/$name',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CourtLocationsIdEditRoute = CourtLocationsIdEditRouteImport.update({
+  id: '/court-locations/$id/edit',
+  path: '/court-locations/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -67,7 +97,12 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/court-locations/new': typeof CourtLocationsNewRoute
+  '/court-locations/': typeof CourtLocationsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/court-locations/$id/$name': typeof CourtLocationsIdNameRoute
+  '/court-locations/$id/edit': typeof CourtLocationsIdEditRoute
+  '/court-locations/$id/': typeof CourtLocationsIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -77,7 +112,12 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/court-locations/new': typeof CourtLocationsNewRoute
+  '/court-locations': typeof CourtLocationsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/court-locations/$id/$name': typeof CourtLocationsIdNameRoute
+  '/court-locations/$id/edit': typeof CourtLocationsIdEditRoute
+  '/court-locations/$id': typeof CourtLocationsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -88,7 +128,12 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/court-locations/new': typeof CourtLocationsNewRoute
+  '/court-locations/': typeof CourtLocationsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/court-locations/$id/$name': typeof CourtLocationsIdNameRoute
+  '/court-locations/$id/edit': typeof CourtLocationsIdEditRoute
+  '/court-locations/$id/': typeof CourtLocationsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -100,7 +145,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/court-locations/new'
+    | '/court-locations/'
     | '/api/auth/$'
+    | '/court-locations/$id/$name'
+    | '/court-locations/$id/edit'
+    | '/court-locations/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -110,7 +160,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/court-locations/new'
+    | '/court-locations'
     | '/api/auth/$'
+    | '/court-locations/$id/$name'
+    | '/court-locations/$id/edit'
+    | '/court-locations/$id'
   id:
     | '__root__'
     | '/'
@@ -120,7 +175,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/court-locations/new'
+    | '/court-locations/'
     | '/api/auth/$'
+    | '/court-locations/$id/$name'
+    | '/court-locations/$id/edit'
+    | '/court-locations/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -131,7 +191,12 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
+  CourtLocationsNewRoute: typeof CourtLocationsNewRoute
+  CourtLocationsIndexRoute: typeof CourtLocationsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  CourtLocationsIdNameRoute: typeof CourtLocationsIdNameRoute
+  CourtLocationsIdEditRoute: typeof CourtLocationsIdEditRoute
+  CourtLocationsIdIndexRoute: typeof CourtLocationsIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -185,11 +250,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/court-locations/': {
+      id: '/court-locations/'
+      path: '/court-locations'
+      fullPath: '/court-locations/'
+      preLoaderRoute: typeof CourtLocationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/court-locations/new': {
+      id: '/court-locations/new'
+      path: '/court-locations/new'
+      fullPath: '/court-locations/new'
+      preLoaderRoute: typeof CourtLocationsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/court-locations/$id/': {
+      id: '/court-locations/$id/'
+      path: '/court-locations/$id'
+      fullPath: '/court-locations/$id/'
+      preLoaderRoute: typeof CourtLocationsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/court-locations/$id/$name': {
+      id: '/court-locations/$id/$name'
+      path: '/court-locations/$id/$name'
+      fullPath: '/court-locations/$id/$name'
+      preLoaderRoute: typeof CourtLocationsIdNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/court-locations/$id/edit': {
+      id: '/court-locations/$id/edit'
+      path: '/court-locations/$id/edit'
+      fullPath: '/court-locations/$id/edit'
+      preLoaderRoute: typeof CourtLocationsIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -203,7 +303,12 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
+  CourtLocationsNewRoute: CourtLocationsNewRoute,
+  CourtLocationsIndexRoute: CourtLocationsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  CourtLocationsIdNameRoute: CourtLocationsIdNameRoute,
+  CourtLocationsIdEditRoute: CourtLocationsIdEditRoute,
+  CourtLocationsIdIndexRoute: CourtLocationsIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
