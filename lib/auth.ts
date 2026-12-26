@@ -1,7 +1,8 @@
 import { redirect } from "@tanstack/react-router";
 import { getRequest, getRequestHeader } from "@tanstack/react-start/server";
+import { sql } from "drizzle-orm";
 import { withDb } from "../db/client.ts";
-import { listUsers } from "../db/queries.ts";
+import { listUsers, type Db } from "../db/queries.ts";
 import { CODE_MINUTES, createAuth } from "./create-auth.ts";
 import { sendCodeByEmail } from "./email.ts";
 import { getEnv } from "./env.ts";
@@ -15,7 +16,7 @@ const canUseSampleUsers = () => getEnv().DEV_SIGN_IN && onLocalHost();
 type Auth = ReturnType<typeof createAuth>;
 
 /** One connection and one Better Auth for each piece of work, as in db/client.ts. */
-export function withAuth<T>(work: (auth: Auth) => Promise<T>) {
+export function withAuth<T>(work: (auth: Auth, db: Db) => Promise<T>) {
   const env = getEnv();
   const local = canUseSampleUsers();
   return withDb((db) =>
@@ -30,6 +31,7 @@ export function withAuth<T>(work: (auth: Auth) => Promise<T>) {
             { email, code, minutes: CODE_MINUTES, local },
           ),
       }),
+      db,
     ),
   );
 }
@@ -60,7 +62,10 @@ export const sampleUsers = async () => (canUseSampleUsers() ? withDb(listUsers) 
 
 export async function signInAsSampleUser(email: string) {
   if (!canUseSampleUsers()) throw new Error("Sample users work only on localhost.");
-  await withAuth(async (auth) => {
+  await withAuth(async (auth, db) => {
+    // A new code replaces the last one, so two browser tests that sign in as one person take turns.
+    // The lock ends with the connection.
+    await db.execute(sql`select pg_advisory_lock(hashtext(${email}))`);
     const otp = await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
     await auth.api.signInEmailOTP({ body: { email, otp }, headers: getRequest().headers });
   });

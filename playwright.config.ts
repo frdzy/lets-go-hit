@@ -13,11 +13,13 @@ process.env.MAILBOX_URL = `http://127.0.0.1:${mailboxPort}`;
 export default defineConfig({
   testDir: "./tests/e2e",
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // No retries: they hide a test that fails only sometimes.
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
+    // For agents that have no browser. GitHub keeps them with the run.
+    screenshot: process.env.CI ? "on" : "off",
     // A browser of your own, for a machine that cannot download one.
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM },
   },

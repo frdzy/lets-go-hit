@@ -8,7 +8,7 @@ description: Run, write or debug the Playwright browser tests. Use for test:e2e,
 - Run all: `pnpm test:e2e`
 - Run one: `pnpm test:e2e tests/e2e/<file> -g "<part of its name>"`
 - Look at a failure: `pnpm exec playwright show-trace test-results/<folder>/trace.zip`
-- If the browser is missing: `pnpm exec playwright install chromium`
+- If the browser is missing on a person's computer: `pnpm exec playwright install chromium`. On a cloud machine, do not install one. GitHub runs these tests on each pull request.
 
 In a monorepo, run these in the app's folder.
 
