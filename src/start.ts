@@ -1,11 +1,18 @@
 import { isNotFound, isRedirect } from "@tanstack/react-router";
 import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
 import { log, withRequest } from "../lib/log.ts";
+import { withoutWww } from "../lib/without-www.ts";
 
 /** Every event of one request has the same ID. Cloudflare's own logs have it too, as the ray ID. */
 const nameRequest = createMiddleware().server(({ next, request }) =>
   withRequest(request.headers.get("cf-ray") ?? crypto.randomUUID(), () => next()),
 );
+
+/** One address for everyone. A person signed in at the other one would look signed out here. */
+const noWww = createMiddleware().server(({ next, request }) => {
+  const address = withoutWww(request.url);
+  return address ? new Response(null, { status: 301, headers: { location: address } }) : next();
+});
 
 /** Refuses a call to a server function that comes from another site. */
 const sameSiteOnly = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === "serverFn" });
@@ -26,6 +33,6 @@ const hideErrors = createMiddleware({ type: "function" }).server(async ({ next }
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [nameRequest, sameSiteOnly],
+  requestMiddleware: [nameRequest, noWww, sameSiteOnly],
   functionMiddleware: [hideErrors],
 }));
