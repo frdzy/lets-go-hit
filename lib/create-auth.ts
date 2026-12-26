@@ -1,0 +1,72 @@
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { emailOTP } from "better-auth/plugins";
+import { tanstackStartCookies } from "better-auth/tanstack-start";
+import type { Db } from "../db/queries.ts";
+import { accounts, rateLimits, sessions, users, verifications } from "../db/schema.ts";
+
+export const CODE_MINUTES = 10;
+
+const day = 24 * 60 * 60;
+
+type Options = {
+  db: Db;
+  /** The app's address, such as https://example.com. Better Auth refuses calls from other sites. */
+  origin: string;
+  secret: string;
+  sendCode: (email: string, code: string) => Promise<void>;
+};
+
+/**
+ * Sign-in with a code by email. A new address makes a new account.
+ * A person from the RedwoodJS app gets their old account, because the address is the same.
+ */
+export const createAuth = ({ db, origin, secret, sendCode }: Options) =>
+  betterAuth({
+    baseURL: origin,
+    secret,
+    telemetry: { enabled: false },
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: {
+        user: users,
+        session: sessions,
+        account: accounts,
+        verification: verifications,
+        rateLimit: rateLimits,
+      },
+    }),
+    session: { expiresIn: 90 * day, updateAge: day },
+    advanced: {
+      // Better Auth turns this check off in tests, which would then prove nothing.
+      disableOriginCheck: false,
+      database: { generateId: () => crypto.randomUUID() },
+      // Cloudflare sets this header, and a visitor cannot change it.
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+    },
+    // In the database, because a Worker does not remember one request in the next.
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      // For one address on the internet, which can be a home or a club with several people.
+      customRules: {
+        "/email-otp/send-verification-otp": { window: 60, max: 5 },
+        "/sign-in/email-otp": { window: 60, max: 10 },
+      },
+    },
+    plugins: [
+      emailOTP({
+        expiresIn: CODE_MINUTES * 60,
+        storeOTP: "hashed",
+        async sendVerificationOTP({ email, otp, type }) {
+          if (type === "sign-in") await sendCode(email, otp);
+        },
+      }),
+      // Must stay last.
+      tanstackStartCookies(),
+    ],
+  });
+
+/** Better Auth offers much more, such as passwords. Only these answer to the browser. */
+const openPaths = ["/api/auth/email-otp/send-verification-otp", "/api/auth/sign-in/email-otp"];
+export const isOpenPath = (path: string) => openPaths.includes(path);
