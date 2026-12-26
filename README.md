@@ -12,21 +12,31 @@ pnpm check:ci      # everything that CI runs
 
 Sign in as Empty, Olive, Gus or Large. Read `AGENTS.md` for the rest.
 
+## Deploy
+
+The app runs at [lets-go-hit.fuzzyflare.workers.dev](https://lets-go-hit.fuzzyflare.workers.dev), with its database on Neon and its email through Resend.
+
+1. Sign in to Cloudflare: `pnpm exec cf auth login`
+2. If there are new migrations, apply them first: `DATABASE_URL_UNPOOLED='<direct address>' pnpm db:migrate:production`. Try them on a copy of the database before that.
+3. Deploy: `pnpm run deploy`
+
+To set or change a secret, add `--secrets-file <file>.json` to the deploy. Keep the file outside this folder, and delete it after. Use JSON, not the `.env` format: there, the local values in `.env.local` win over the file.
+
+| Secret | Value |
+| --- | --- |
+| `DATABASE_URL` | The pooled address from Neon. Its host has `-pooler` in it. |
+| `SESSION_SECRET` | At least 32 random characters |
+| `RESEND_API_KEY` | A key that can send from `invites.letsgoplaytennis.app` |
+
+Resend must show the sender's domain as verified, or nobody gets a sign-in code. For another sender, set `EMAIL_FROM` in the shell before the deploy.
+
 ## Go live
 
-The RedwoodJS app stays live on Netlify until these steps are done. `netlify.toml` stops new builds there, so a merge does not replace it.
+letsgoplaytennis.app still shows the RedwoodJS app on Netlify. It uses the same database. `netlify.toml` stops new builds there, so a merge does not replace it.
 
-1. Make a copy of the live database and try step 2 on the copy first.
-2. Apply the migrations: `DATABASE_URL_UNPOOLED='<direct address>' pnpm db:migrate:production`. They keep every row and add the tables for sign-in. They also change email addresses to small letters.
-3. Look for accounts that sign-in cannot reach, because another account has the same address with other letters: `select id, email from "User" where email <> lower(email);`
-4. Write the secrets to a JSON file outside this folder:
-   - `DATABASE_URL`: the pooled address from Neon. Its host has `-pooler` in it.
-   - `SESSION_SECRET`: at least 32 random characters.
-   - `RESEND_API_KEY`: the email comes from `invites.letsgoplaytennis.app`. Set `EMAIL_FROM` in the shell before the deploy for another address.
-5. Sign in with `pnpm exec cf auth login`, then deploy: `pnpm run deploy --secrets-file <file>.json`. Use JSON, not the `.env` format: there, the local values in `.env.local` win over the file.
-6. Delete the JSON file.
-7. Sign in at the Worker's own address and look at your schedules.
-8. Add letsgoplaytennis.app to Cloudflare with all its DNS records, also those for `www` and Resend. Change the nameservers at Porkbun, then point the domain to the Worker. To go back, point it to Netlify again. The old app still works with this database.
+1. Move the domain's DNS from Porkbun to Cloudflare with the same records. The site stays on Netlify. Keep the three `invites` records as "DNS only", or email stops.
+2. Point `letsgoplaytennis.app` and `www` to the Worker, with `domains` in `cloudflare.config.ts`. Delete their Netlify records first.
+3. Sign in at letsgoplaytennis.app. To go back, remove the two names from the Worker and add the Netlify records again.
 
 Then remove `netlify.toml`, the old columns in `"User"` and the table `"UserCredential"`.
 
