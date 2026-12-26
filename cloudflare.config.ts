@@ -12,6 +12,8 @@ export default defineConfig({
     compatibilityDate: "2026-12-22",
     // Cloudflare makes the DNS records and the certificates for these at deploy.
     domains: ["letsgoplaytennis.app", "www.letsgoplaytennis.app"],
+    // Gives each preview an address. Cloudflare Access decides who can open it.
+    previewUrls: true,
     // Keeps the logs of the deployed app. The part of an address after ? is left out.
     observability: { redactQueryString: true, logs: { enabled: true } },
     // The app sees only the values listed here. lib/env.ts checks them.
