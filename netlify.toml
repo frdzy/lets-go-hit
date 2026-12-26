@@ -1,3 +1,0 @@
-# Stops new builds on Netlify, so the last one of the RedwoodJS app stays there as a way back.
-[build]
-  ignore = "exit 0"

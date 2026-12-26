@@ -32,7 +32,7 @@ Resend must show the sender's domain as verified, or nobody gets a sign-in code.
 
 ## Next
 
-- [ ] Remove what is left of the RedwoodJS app: `netlify.toml`, the Netlify project, the old columns in `"User"` and the table `"UserCredential"`. Until then, the old app can come back: remove `domains` from `cloudflare.config.ts`, deploy, and point the domain at Netlify again in Cloudflare's DNS.
+- [ ] Remove what is left of the RedwoodJS app in the database: the old columns in `"User"` and the table `"UserCredential"`.
 - [ ] Put Hyperdrive between the Worker and Postgres. It keeps connections open, so a request does not wait for a new one. Create it with the direct address, and use its binding in `db/client.ts` in place of `DATABASE_URL`.
 - [ ] Invite a player by email
 - [ ] "Attach" feature to search for a reservation
