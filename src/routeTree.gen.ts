@@ -20,12 +20,15 @@ import { Route as CourtLocationsIndexRouteImport } from './routes/court-location
 import { Route as CourtLocationsNewRouteImport } from './routes/court-locations.new'
 import { Route as ReservationsIndexRouteImport } from './routes/reservations.index'
 import { Route as ReservationsNewRouteImport } from './routes/reservations.new'
+import { Route as SchedulesNewRouteImport } from './routes/schedules.new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as CourtLocationsIdIndexRouteImport } from './routes/court-locations.$id.index'
 import { Route as CourtLocationsIdNameRouteImport } from './routes/court-locations.$id.$name'
 import { Route as CourtLocationsIdEditRouteImport } from './routes/court-locations.$id.edit'
 import { Route as ReservationsIdIndexRouteImport } from './routes/reservations.$id.index'
 import { Route as ReservationsIdEditRouteImport } from './routes/reservations.$id.edit'
+import { Route as SchedulesIdIndexRouteImport } from './routes/schedules.$id.index'
+import { Route as SchedulesIdEditRouteImport } from './routes/schedules.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -82,6 +85,11 @@ const ReservationsNewRoute = ReservationsNewRouteImport.update({
   path: '/reservations/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SchedulesNewRoute = SchedulesNewRouteImport.update({
+  id: '/schedules/new',
+  path: '/schedules/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -112,6 +120,16 @@ const ReservationsIdEditRoute = ReservationsIdEditRouteImport.update({
   path: '/reservations/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SchedulesIdIndexRoute = SchedulesIdIndexRouteImport.update({
+  id: '/schedules/$id/',
+  path: '/schedules/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchedulesIdEditRoute = SchedulesIdEditRouteImport.update({
+  id: '/schedules/$id/edit',
+  path: '/schedules/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -123,14 +141,17 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/court-locations/new': typeof CourtLocationsNewRoute
   '/reservations/new': typeof ReservationsNewRoute
+  '/schedules/new': typeof SchedulesNewRoute
   '/court-locations/': typeof CourtLocationsIndexRoute
   '/reservations/': typeof ReservationsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/court-locations/$id/$name': typeof CourtLocationsIdNameRoute
   '/court-locations/$id/edit': typeof CourtLocationsIdEditRoute
   '/reservations/$id/edit': typeof ReservationsIdEditRoute
+  '/schedules/$id/edit': typeof SchedulesIdEditRoute
   '/court-locations/$id/': typeof CourtLocationsIdIndexRoute
   '/reservations/$id/': typeof ReservationsIdIndexRoute
+  '/schedules/$id/': typeof SchedulesIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -142,14 +163,17 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/court-locations/new': typeof CourtLocationsNewRoute
   '/reservations/new': typeof ReservationsNewRoute
+  '/schedules/new': typeof SchedulesNewRoute
   '/court-locations': typeof CourtLocationsIndexRoute
   '/reservations': typeof ReservationsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/court-locations/$id/$name': typeof CourtLocationsIdNameRoute
   '/court-locations/$id/edit': typeof CourtLocationsIdEditRoute
   '/reservations/$id/edit': typeof ReservationsIdEditRoute
+  '/schedules/$id/edit': typeof SchedulesIdEditRoute
   '/court-locations/$id': typeof CourtLocationsIdIndexRoute
   '/reservations/$id': typeof ReservationsIdIndexRoute
+  '/schedules/$id': typeof SchedulesIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -162,14 +186,17 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/court-locations/new': typeof CourtLocationsNewRoute
   '/reservations/new': typeof ReservationsNewRoute
+  '/schedules/new': typeof SchedulesNewRoute
   '/court-locations/': typeof CourtLocationsIndexRoute
   '/reservations/': typeof ReservationsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/court-locations/$id/$name': typeof CourtLocationsIdNameRoute
   '/court-locations/$id/edit': typeof CourtLocationsIdEditRoute
   '/reservations/$id/edit': typeof ReservationsIdEditRoute
+  '/schedules/$id/edit': typeof SchedulesIdEditRoute
   '/court-locations/$id/': typeof CourtLocationsIdIndexRoute
   '/reservations/$id/': typeof ReservationsIdIndexRoute
+  '/schedules/$id/': typeof SchedulesIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -183,14 +210,17 @@ export interface FileRouteTypes {
     | '/signup'
     | '/court-locations/new'
     | '/reservations/new'
+    | '/schedules/new'
     | '/court-locations/'
     | '/reservations/'
     | '/api/auth/$'
     | '/court-locations/$id/$name'
     | '/court-locations/$id/edit'
     | '/reservations/$id/edit'
+    | '/schedules/$id/edit'
     | '/court-locations/$id/'
     | '/reservations/$id/'
+    | '/schedules/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -202,14 +232,17 @@ export interface FileRouteTypes {
     | '/signup'
     | '/court-locations/new'
     | '/reservations/new'
+    | '/schedules/new'
     | '/court-locations'
     | '/reservations'
     | '/api/auth/$'
     | '/court-locations/$id/$name'
     | '/court-locations/$id/edit'
     | '/reservations/$id/edit'
+    | '/schedules/$id/edit'
     | '/court-locations/$id'
     | '/reservations/$id'
+    | '/schedules/$id'
   id:
     | '__root__'
     | '/'
@@ -221,14 +254,17 @@ export interface FileRouteTypes {
     | '/signup'
     | '/court-locations/new'
     | '/reservations/new'
+    | '/schedules/new'
     | '/court-locations/'
     | '/reservations/'
     | '/api/auth/$'
     | '/court-locations/$id/$name'
     | '/court-locations/$id/edit'
     | '/reservations/$id/edit'
+    | '/schedules/$id/edit'
     | '/court-locations/$id/'
     | '/reservations/$id/'
+    | '/schedules/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -241,14 +277,17 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   CourtLocationsNewRoute: typeof CourtLocationsNewRoute
   ReservationsNewRoute: typeof ReservationsNewRoute
+  SchedulesNewRoute: typeof SchedulesNewRoute
   CourtLocationsIndexRoute: typeof CourtLocationsIndexRoute
   ReservationsIndexRoute: typeof ReservationsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   CourtLocationsIdNameRoute: typeof CourtLocationsIdNameRoute
   CourtLocationsIdEditRoute: typeof CourtLocationsIdEditRoute
   ReservationsIdEditRoute: typeof ReservationsIdEditRoute
+  SchedulesIdEditRoute: typeof SchedulesIdEditRoute
   CourtLocationsIdIndexRoute: typeof CourtLocationsIdIndexRoute
   ReservationsIdIndexRoute: typeof ReservationsIdIndexRoute
+  SchedulesIdIndexRoute: typeof SchedulesIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -330,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReservationsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/schedules/new': {
+      id: '/schedules/new'
+      path: '/schedules/new'
+      fullPath: '/schedules/new'
+      preLoaderRoute: typeof SchedulesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -372,6 +418,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReservationsIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/schedules/$id/': {
+      id: '/schedules/$id/'
+      path: '/schedules/$id'
+      fullPath: '/schedules/$id/'
+      preLoaderRoute: typeof SchedulesIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/schedules/$id/edit': {
+      id: '/schedules/$id/edit'
+      path: '/schedules/$id/edit'
+      fullPath: '/schedules/$id/edit'
+      preLoaderRoute: typeof SchedulesIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -385,14 +445,17 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   CourtLocationsNewRoute: CourtLocationsNewRoute,
   ReservationsNewRoute: ReservationsNewRoute,
+  SchedulesNewRoute: SchedulesNewRoute,
   CourtLocationsIndexRoute: CourtLocationsIndexRoute,
   ReservationsIndexRoute: ReservationsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   CourtLocationsIdNameRoute: CourtLocationsIdNameRoute,
   CourtLocationsIdEditRoute: CourtLocationsIdEditRoute,
   ReservationsIdEditRoute: ReservationsIdEditRoute,
+  SchedulesIdEditRoute: SchedulesIdEditRoute,
   CourtLocationsIdIndexRoute: CourtLocationsIdIndexRoute,
   ReservationsIdIndexRoute: ReservationsIdIndexRoute,
+  SchedulesIdIndexRoute: SchedulesIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

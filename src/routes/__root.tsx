@@ -56,6 +56,9 @@ function Root() {
           </header>
           {me && (
             <nav className="flex gap-6 border-b border-current/15 pb-4 font-medium">
+              <Link to="/" activeOptions={{ exact: true, includeSearch: false }} className={tab}>
+                Schedules
+              </Link>
               <Link to="/reservations" className={tab}>
                 Reservations
               </Link>
