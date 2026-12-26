@@ -1,0 +1,12 @@
+# Machine setup for Devin. Devin reads it from .devin/blueprint.yaml.
+initialize: |
+  npm install -g pnpm@12
+
+maintenance: |
+  scripts/setup.sh
+
+knowledge:
+  - name: start
+    contents: |
+      Run scripts/setup.sh at the start of each session. It starts Postgres if the project needs it.
+      Then read AGENTS.md.

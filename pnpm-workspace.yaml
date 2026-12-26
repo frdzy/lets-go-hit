@@ -1,0 +1,12 @@
+# pnpm runs a package's build script only when it is allowed here.
+allowBuilds:
+  esbuild: true
+  sharp: false
+  workerd: true
+
+# These packages also offer instructions for agents. false keeps them out and stops the question.
+permissions:
+  "@tanstack/react-router":
+    skills: false
+  "@tanstack/react-start":
+    skills: false

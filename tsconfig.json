@@ -1,9 +1,9 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "sourceMap": true,
-    "outDir": "dist",
-    "strict": true,
-    "lib": ["esnext"],
-    "esModuleInterop": true
-  }
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"]
+  },
+  "include": [".cloudflare/types", "**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", "dist", ".claude/worktrees"]
 }
