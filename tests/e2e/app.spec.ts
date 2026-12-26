@@ -22,6 +22,12 @@ const sampleUser = async (page: Page, name: string) => {
 
 const main = (page: Page) => page.getByRole("main");
 
+test("www leads to the address without it", async ({ page, baseURL }) => {
+  await page.goto(`${baseURL!.replace("//", "//www.")}/login`);
+  await expect(page).toHaveURL(`${baseURL}/login`);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
 test("a new person signs in with a code and gives a name", async ({ page }) => {
   const email = `${unique("New")}@Example.com`;
   await page.goto("/");
