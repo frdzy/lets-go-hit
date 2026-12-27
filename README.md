@@ -49,6 +49,18 @@ Each push to a branch builds a preview, and Cloudflare puts its link on the pull
 - The settings are in Cloudflare, in the same place as the live ones, but separate from them.
 - In Neon, never use "Reset from parent" on the branch for previews. It brings back the live data.
 
+### Test invites on a preview
+
+A preview sends real emails to any address, but Cloudflare Access lets only Fred open the links in them. So invite a second address of your own. Gmail delivers mail for `you+test@gmail.com` to `you@gmail.com`, and the app sees another person.
+
+1. Open the preview, sign in, and create a schedule for singles.
+2. Tap "Add confirmed name" and add anyone, so that the court is full.
+3. Tap "Invite a friend" and use your address with `+test` before the `@`.
+4. Open the link in the email with the same browser. In another one, the sign-in of Access can drop the part after `#`, and the link then seems not to work. Tap "Join the waitlist".
+5. On the schedule, remove the name from step 2. The email about your new place arrives.
+
+To see what was sent, open the preview's logs in Cloudflare, under Workers & Pages > lets-go-hit > Previews > the branch > Observability. Search for `invite.sent`, `invite.failed`, `moved_up.sent` or `moved_up.failed`. The logs hold no addresses. Resend shows if an email arrived.
+
 ## Next
 
 - [ ] Remove what is left of the RedwoodJS app in the database: the old columns in `"User"` and the table `"UserCredential"`.
