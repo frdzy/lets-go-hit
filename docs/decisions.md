@@ -22,6 +22,10 @@ One press is less to ask of a friend than a second email with a code. The cost: 
 
 A session is singles, doubles or either. Whoever says yes after that waits, and moves up when someone leaves. Nobody sets the waitlist by hand.
 
+## 2026-12-27: A group joins with one link, and a code by email says who each person is
+
+Everyone in a group has the same link, so it can open the session but cannot say who someone is. The code is asked for once in 90 days. The cost: some people stop there, and the person who made the session can add their names. The database keeps only a hash of the link, as for invites, so a copy of the database holds no link that works. The secret is after `#`, so it is in no log, and a chat shows the same title for each link. See [the design](superpowers/specs/2026-12-27-group-link-design.md).
+
 ## 2026-12-27: One calendar, where a session and its booking keep their own times
 
 The end of a session is a target and may be empty, because people play longer when the court is free. The end of a booking is a hard limit. So a reservation stays its own record, but it no longer has a page: it is part of a session and goes with it. See [the design](superpowers/specs/2026-12-26-calendar-design.md).

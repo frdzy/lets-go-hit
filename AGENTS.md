@@ -41,6 +41,9 @@ Use the `ship` skill to send finished work.
 - Import local files with their extension, such as `./notes.ts`.
 - Secrets go in `.env.local` only. `.env.example` is committed, so it holds none.
 
+## Plans
+- When a design changes how something works, start it with the simplest before and after flow. Use one short line for each step, with the same steps side by side. Mark each open choice at its step, with your pick. The person reviews it before any code.
+
 ## Look
 - No gray explanation text.
 - Add a tooltip only for something advanced that people cannot guess.

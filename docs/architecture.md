@@ -15,6 +15,7 @@
 | Live database (a Neon branch) | Data of real people | Previews |
 | Resend | Sending the sign-in codes and the invites | Whether a preview or the live app asks, who said yes |
 | Invite page (`/invites`) | Showing one schedule to whoever has its link, and sending their answer | Any other schedule, email addresses, whether an address has an account |
+| Join page (`/join`) | Showing one schedule to whoever has its group link, and adding the person who signs in | Any other schedule, email addresses, players who have not said yes |
 
 ## Use cases
 
@@ -174,7 +175,7 @@ sequenceDiagram
 
 1. Invite page sends "Can't make it" to the live app.
 2. Live app saves the answer in the live database, and compares who had a place before and after. Two changes to one schedule take turns.
-3. Live app adds a link for the player who moved up, and asks Resend to send them an email.
+3. Live app asks Resend to send an email to the player who moved up. Someone who was invited gets one more link in it. Someone who joined with a group link gets the address of the session.
 4. When the email fails, live app writes it to its log. The player keeps the place.
 
 Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access
@@ -191,6 +192,39 @@ sequenceDiagram
     W->>L: save it, see who moved up
     W->>L: one more link for that player
     W->>R: send the email
+```
+
+### Fred posts a link in a group, and someone new joins
+
+1. Fred presses "Invite a group". Live app checks that the schedule is Fred's, and saves the hash of a new secret in the live database.
+2. Someone opens the link from the chat. The secret is after `#`, so the browser does not send it with the address. Join page sends it to the live app, which finds the schedule by the hash.
+3. The person presses "I'm in" and types a name and an address. Live app asks Resend to send a code.
+4. The person types the code. Live app signs them in, and makes the account if it is new.
+5. Join page sends the secret again. Live app checks that the link still works and that Fred has not removed this person, then saves them as confirmed in the live database. Two people who join take turns.
+
+Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access, Invite page
+
+```mermaid
+sequenceDiagram
+    actor F as Fred
+    actor G as Someone in the group
+    participant P as Join page
+    participant W as Live app
+    participant L as Live database
+    participant R as Resend
+    F->>W: Invite a group
+    W->>L: save the hash of a new secret
+    W-->>F: the link
+    G->>P: open the link
+    P->>W: secret
+    W->>L: find by hash
+    W-->>P: one schedule
+    G->>P: I'm in, name and address
+    P->>W: address
+    W->>R: send the code
+    G->>P: code
+    P->>W: code, then the secret
+    W->>L: sign in, check the link, save the player
 ```
 
 ### Fred books a court for a session that needs one
@@ -215,4 +249,4 @@ sequenceDiagram
 
 ## Last reviewed
 
-2026-12-27, against `docs/superpowers/specs/2026-12-26-calendar-design.md`.
+2026-12-27, against `docs/superpowers/specs/2026-12-27-group-link-design.md`.
