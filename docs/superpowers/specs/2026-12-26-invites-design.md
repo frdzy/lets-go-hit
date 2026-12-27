@@ -63,6 +63,8 @@ An invited player has "Send again", which makes a new link and stops the old one
 
 **When it is full:** the first to say yes get the places. The page then says "Full" and the button is "Join the waitlist". When someone leaves, the first who waits moves up. Someone added as a confirmed name can wait too.
 
+**The waitlist email (Fred, 2026-12-27):** whoever moves up gets one email that says so, with the time, the court, who plays and a link to say no. It goes out when a player leaves or is removed, and when singles become doubles. Someone added by name only has no address, so the page alone shows it.
+
 **The page behind the link:** who asks, when, where, and who plays. Two buttons: "I'm in" and "Can't make it". Opening the page changes nothing, because some mail programs open links by themselves. The same link shows the answer later and can change it. After an answer there is a link to sign in.
 
 **With an account:** an invited person who has an account also sees the session in their list, with the same two buttons. Until they answer, the session shows the name that was typed, so it does not tell that the address has an account.
@@ -75,14 +77,14 @@ An invited player has "Send again", which makes a new link and stops the old one
 - Only that person sees the address that they typed. Everyone on the session sees the name. The app never says whether an address has an account.
 - One link opens one invitation, and shows only that session. It works until the session begins.
 - Signing in with the invited address puts the session in that account.
-- Limits, because anyone can make an account and the app sends the email: 20 emails a day for each person, 3 for one address on one session, and names of at most 60 characters without a web address in them.
+- Limits, because anyone can make an account and the app sends the email: 20 emails a day for each person, 3 for one address on one session, emails about a place from the waitlist have the same two limits, counted apart, and names of at most 60 characters without a web address in them.
 - Logs hold no address, name or link.
 
 ## Data
 
 - `Confirmation`: `playerId` may be empty. New: `guestName`, and `confirmedAt` for who came first. A new status, `declined`, beside `confirmed` and invited.
 - `Schedule`: new `format`, which is `singles`, `doubles` or `either`. Sessions from before become `either`, because nobody was asked.
-- `Invitation`, new: the confirmation, the address, the hash of the secret, and whether the email went out.
+- `Invitation`, new: the confirmation, the address, the hash of each link that works, the time zone of the person who invited, and whether the email went out.
 - `InviteEmail`, new: one row for each email, for the limits. It stays when a player is removed, so removing and inviting again does not get around them.
 
 The migration only adds and loosens, so the live code keeps working while it runs. The old code does not show a player without an account.
@@ -109,6 +111,8 @@ Does not touch: the preview build, the live build, GitHub
 
 - The secret has 128 random bits and is stored as a SHA-256 hash.
 - The log line for the phone button is `invite.phone_wanted`, with the ID of the session.
+- The waitlist email has a link of its own, because the database cannot show the first one again. Both work.
+- When that email fails, the change stays, and only the log says so.
 - When Resend fails, the player stays, with "not sent" and "Send again".
 - When an address gets an account, a step after sign-up connects its invitations.
 - A guest and an account on the same session with the same address are one player.

@@ -1,5 +1,6 @@
 import {
   and,
+  arrayContains,
   asc,
   desc,
   eq,
@@ -16,7 +17,7 @@ import {
 } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias } from "drizzle-orm/pg-core";
-import type { Answer, Format, Status } from "../lib/places.ts";
+import { arrange, type Answer, type Format, type Status } from "../lib/places.ts";
 import { hashSecret, newSecret } from "../lib/secret.ts";
 import {
   confirmations,
@@ -346,6 +347,24 @@ export const deleteSchedule = async (db: Db, userId: string, id: string) =>
 
 /* Players */
 
+/**
+ * Makes a change to a schedule, and gives the players who moved up from the waitlist with it.
+ * Two changes to one schedule take turns, so nobody is told twice.
+ */
+export const notingMoves = <T>(db: Db, scheduleId: string, change: (tx: Db) => Promise<T>) =>
+  db.transaction(async (tx) => {
+    await tx.select({ id: schedules.id }).from(schedules).where(eq(schedules.id, scheduleId)).for("update");
+    const read = async () => {
+      const [schedule] = await readSchedules(tx, "", eq(schedules.id, scheduleId));
+      return schedule ? arrange(schedule.format, schedule.players) : { playing: [], waiting: [] };
+    };
+    const { waiting } = await read();
+    const result = await change(tx);
+    const { playing } = waiting.length ? await read() : { playing: [] };
+    const waited = new Set(waiting.map(({ id }) => id));
+    return { result, movedUp: playing.map(({ id }) => id).filter((id) => waited.has(id)) };
+  });
+
 /** A second yes keeps the place that the first one got. */
 const answered = (answer: Answer) =>
   answer === "confirmed"
@@ -392,6 +411,7 @@ export async function removePlayer(db: Db, userId: string, scheduleId: string, i
 
 /** Anyone can make an account, and the app sends these emails to people who did not ask for them. */
 export const inviteLimits = { perDay: 20, perAddress: 3 };
+type EmailKind = "invite" | "movedUp";
 const day = 24 * 60 * 60 * 1000;
 
 export type Refusal = "duplicate" | "limit" | "addressLimit" | "over";
@@ -408,20 +428,22 @@ const isOver = async (db: Db, scheduleId: string) =>
     and(eq(schedules.id, scheduleId), gt(schedules.beginTimestamp, new Date())),
   )) === 0;
 
-/** Counts an email before it goes out, unless it is one too many. */
+/** Counts an email before it goes out, unless it is one too many. Each kind has its own limits. */
 async function countEmail(
   db: Db,
   userId: string,
   scheduleId: string,
   email: string,
+  kind: EmailKind,
 ): Promise<Refusal | null> {
   if (await isOver(db, scheduleId)) return "over";
+  const ofKind = eq(inviteEmails.kind, kind);
   const today = gt(inviteEmails.createdAt, new Date(Date.now() - day));
-  if ((await db.$count(inviteEmails, and(eq(inviteEmails.byUserId, userId), today))) >= inviteLimits.perDay)
-    return "limit";
-  const same = and(eq(inviteEmails.scheduleId, scheduleId), eq(inviteEmails.email, email));
+  const byThem = and(eq(inviteEmails.byUserId, userId), today, ofKind);
+  if ((await db.$count(inviteEmails, byThem)) >= inviteLimits.perDay) return "limit";
+  const same = and(eq(inviteEmails.scheduleId, scheduleId), eq(inviteEmails.email, email), ofKind);
   if ((await db.$count(inviteEmails, same)) >= inviteLimits.perAddress) return "addressLimit";
-  await db.insert(inviteEmails).values({ byUserId: userId, scheduleId, email });
+  await db.insert(inviteEmails).values({ byUserId: userId, scheduleId, email, kind });
   return null;
 }
 
@@ -430,7 +452,7 @@ export const invite = (
   db: Db,
   userId: string,
   scheduleId: string,
-  { name, email }: { name: string; email: string },
+  { name, email, timeZone }: { name: string; email: string; timeZone: string },
 ): Promise<Invited | null> =>
   db.transaction(async (tx) => {
     if (!(await ownsSchedule(tx, userId, scheduleId))) return null;
@@ -448,7 +470,7 @@ export const invite = (
       )
       .limit(1);
     if (there.length) return { refused: "duplicate" };
-    const refused = await countEmail(tx, userId, scheduleId, email);
+    const refused = await countEmail(tx, userId, scheduleId, email, "invite");
     if (refused) return { refused };
 
     const [account] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
@@ -459,16 +481,17 @@ export const invite = (
     const secret = newSecret();
     await tx
       .insert(invitations)
-      .values({ confirmationId: player!.id, email, hashedSecret: hashSecret(secret) });
+      .values({ confirmationId: player!.id, email, hashedSecrets: [hashSecret(secret)], timeZone });
     return { id: player!.id, secret, email };
   });
 
-/** A new link for a player who has not answered. The old one stops. */
+/** A new link for a player who has not answered. The old ones stop. */
 export const inviteAgain = (
   db: Db,
   userId: string,
   scheduleId: string,
   id: string,
+  timeZone: string,
 ): Promise<Invited | null> =>
   db.transaction(async (tx) => {
     await waitForTurn(tx, userId);
@@ -481,12 +504,12 @@ export const inviteAgain = (
         and(ownSchedule(userId, scheduleId), eq(confirmations.id, id), eq(confirmations.status, "invited")),
       );
     if (!invitation) return null;
-    const refused = await countEmail(tx, userId, scheduleId, invitation.email);
+    const refused = await countEmail(tx, userId, scheduleId, invitation.email, "invite");
     if (refused) return { refused };
     const secret = newSecret();
     await tx
       .update(invitations)
-      .set({ hashedSecret: hashSecret(secret), sent: false })
+      .set({ hashedSecrets: [hashSecret(secret)], sent: false, timeZone })
       .where(eq(invitations.id, invitation.id));
     return { id, secret, email: invitation.email };
   });
@@ -495,14 +518,46 @@ export async function markSent(db: Db, confirmationId: string) {
   await db.update(invitations).set({ sent: true }).where(eq(invitations.confirmationId, confirmationId));
 }
 
+/**
+ * One more link for a player who moved up from the waitlist, for the email that says so.
+ * Null for a player without an address, and when the email would be one too many.
+ */
+export const inviteMovedUp = (db: Db, id: string) =>
+  db.transaction(async (tx) => {
+    const [invitation] = await tx
+      .select({
+        id: invitations.id,
+        email: invitations.email,
+        timeZone: invitations.timeZone,
+        scheduleId: schedules.id,
+        by: schedules.createdByUserId,
+      })
+      .from(invitations)
+      .innerJoin(confirmations, eq(confirmations.id, invitations.confirmationId))
+      .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
+      .where(eq(confirmations.id, id));
+    if (!invitation) return null;
+    const { email, timeZone, scheduleId, by } = invitation;
+    await waitForTurn(tx, by);
+    if (await countEmail(tx, by, scheduleId, email, "movedUp")) return null;
+    const secret = newSecret();
+    await tx
+      .update(invitations)
+      .set({ hashedSecrets: sql`array_append(${invitations.hashedSecrets}, ${hashSecret(secret)})` })
+      .where(eq(invitations.id, invitation.id));
+    return { secret, email, timeZone, scheduleId };
+  });
+
 /** The player that a link is for, until the schedule begins. */
-async function invitedPlayer(db: Db, secret: string, now: Date) {
+export async function invitedPlayer(db: Db, secret: string, now: Date) {
   const [player] = await db
     .select({ id: confirmations.id, scheduleId: confirmations.scheduleId })
     .from(invitations)
     .innerJoin(confirmations, eq(confirmations.id, invitations.confirmationId))
     .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
-    .where(and(eq(invitations.hashedSecret, hashSecret(secret)), gt(schedules.beginTimestamp, now)));
+    .where(
+      and(arrayContains(invitations.hashedSecrets, [hashSecret(secret)]), gt(schedules.beginTimestamp, now)),
+    );
   return player ?? null;
 }
 

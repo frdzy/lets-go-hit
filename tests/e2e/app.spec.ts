@@ -271,6 +271,12 @@ test("the next one waits when it is full, and moves up when someone leaves", asy
   await expect(page.getByText("Lee: confirmed")).toBeVisible();
   await friend.reload();
   await expect(friend.getByText("You’re in")).toBeVisible();
+  // The email about it has a link of its own.
+  await readMail(email, /off the waitlist/);
+  const second = await readLink(email);
+  expect(second).not.toBe(link);
+  await friend.goto(second);
+  await expect(friend.getByText("You’re in")).toBeVisible();
 
   await page
     .getByRole("listitem")

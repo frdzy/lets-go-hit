@@ -96,7 +96,7 @@ export const confirmations = pgTable(
   (table) => [index().on(table.playerId), index().on(table.scheduleId)],
 );
 
-/** The link that a player got by email. */
+/** The links that a player got by email. */
 export const invitations = pgTable(
   "Invitation",
   {
@@ -107,12 +107,15 @@ export const invitations = pgTable(
       .references(() => confirmations.id, { onDelete: "cascade" }),
     /** In small letters. Only the person who typed it sees it. */
     email: text().notNull(),
-    hashedSecret: text().notNull().unique(),
+    /** One for each link that works: a later email about the same schedule has its own. */
+    hashedSecrets: text().array().notNull(),
+    /** Of the person who invited, for the times in emails. */
+    timeZone: text().notNull(),
     /** False until the email service has taken the email. */
     sent: boolean().notNull().default(false),
     createdAt: now(),
   },
-  (table) => [index().on(table.email)],
+  (table) => [index().on(table.email), index().using("gin", table.hashedSecrets)],
 );
 
 /** One row for each email, for the limits. It stays when the player is removed. */
@@ -125,6 +128,7 @@ export const inviteEmails = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     scheduleId: text().notNull(),
     email: text().notNull(),
+    kind: text().$type<"invite" | "movedUp">().notNull(),
     createdAt: now(),
   },
   (table) => [index().on(table.byUserId, table.createdAt)],

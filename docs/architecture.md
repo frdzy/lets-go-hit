@@ -170,6 +170,29 @@ sequenceDiagram
     W->>R: send the email
 ```
 
+### A player leaves a full game
+
+1. Invite page sends "Can't make it" to the live app.
+2. Live app saves the answer in the live database, and compares who had a place before and after. Two changes to one schedule take turns.
+3. Live app adds a link for the player who moved up, and asks Resend to send them an email.
+4. When the email fails, live app writes it to its log. The player keeps the place.
+
+Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access
+
+```mermaid
+sequenceDiagram
+    actor G as Player
+    participant P as Invite page
+    participant W as Live app
+    participant L as Live database
+    participant R as Resend
+    G->>P: Can't make it
+    P->>W: secret and answer
+    W->>L: save it, see who moved up
+    W->>L: one more link for that player
+    W->>R: send the email
+```
+
 ## Last reviewed
 
 2026-12-26, against `docs/superpowers/specs/2026-12-26-invites-design.md`.

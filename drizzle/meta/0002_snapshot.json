@@ -1,5 +1,5 @@
 {
-  "id": "a1c2f024-7cc8-47ab-ad4e-ce24c5f1db3a",
+  "id": "f355b6d1-a0ca-4d2e-939d-f894e89fb5ae",
   "prevId": "63ec7d47-7da9-486a-98a3-a6d0178d137d",
   "version": "7",
   "dialect": "postgresql",
@@ -313,8 +313,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "hashedSecret": {
-          "name": "hashedSecret",
+        "hashedSecrets": {
+          "name": "hashedSecrets",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timeZone": {
+          "name": "timeZone",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -349,6 +355,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "Invitation_hashedSecrets_index": {
+          "name": "Invitation_hashedSecrets_index",
+          "columns": [
+            {
+              "expression": "hashedSecrets",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -373,13 +394,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "confirmationId"
-          ]
-        },
-        "Invitation_hashedSecret_unique": {
-          "name": "Invitation_hashedSecret_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "hashedSecret"
           ]
         }
       },
@@ -411,6 +425,12 @@
         },
         "email": {
           "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
           "type": "text",
           "primaryKey": false,
           "notNull": true

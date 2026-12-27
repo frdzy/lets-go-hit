@@ -5,6 +5,7 @@ import { withDb } from "../../db/client.ts";
 import * as queries from "../../db/queries.ts";
 import { currentUser, requireUser } from "../../lib/auth.ts";
 import { log } from "../../lib/log.ts";
+import { tellingMovedUp } from "./moved-up.server.ts";
 import { form, format, found, id, optionalText, time } from "./form.ts";
 
 const input = z.object({ beginTimestamp: time, reservationId: optionalText, format });
@@ -44,7 +45,10 @@ export const updateSchedule = createServerFn({ method: "POST" })
   .validator(form(input.extend({ id })))
   .handler(async ({ data: { id, ...schedule } }) => {
     const user = await requireUser();
-    found(await withDb((db) => queries.updateSchedule(db, user.id, id, schedule)));
+    // Doubles have more places than singles, so this can end someone's wait too.
+    found(
+      await withDb((db) => tellingMovedUp(db, id, (tx) => queries.updateSchedule(tx, user.id, id, schedule))),
+    );
     throw done();
   });
 
@@ -61,6 +65,10 @@ export const answerSchedule = createServerFn({ method: "POST" })
   .validator(form(z.object({ id, answer: z.enum(["confirmed", "declined"]) })))
   .handler(async ({ data }) => {
     const user = await requireUser();
-    found(await withDb((db) => queries.answerSchedule(db, user.id, data.id, data.answer)));
+    found(
+      await withDb((db) =>
+        tellingMovedUp(db, data.id, (tx) => queries.answerSchedule(tx, user.id, data.id, data.answer)),
+      ),
+    );
     log.info("player.answered", { scheduleId: data.id, answer: data.answer, by: "account" });
   });

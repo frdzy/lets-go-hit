@@ -48,22 +48,43 @@ function timeIn(timeZone: string, at: Date) {
 }
 
 /** Names and courts are what people typed, so each one goes in only without a web address. */
-export function inviteEmail(details: InviteDetails, timeZone: string, link: string) {
-  const from = plainOr(details.createdBy, "A player");
+function parts(details: InviteDetails, timeZone: string) {
   const players = details.players.map((player) => ({ ...player, name: plainOr(player.name, "A player") }));
+  const time = timeIn(timeZone, details.beginTimestamp);
   const court = plainOr(details.reservation?.court, null);
-  const me = players.find((player) => player.me);
+  return {
+    from: plainOr(details.createdBy, "A player"),
+    hello: `Hi ${players.find((player) => player.me)?.name || "there"},`,
+    time,
+    summary: [time, court, placesText(details.format, players)].filter(Boolean).join("\n"),
+  };
+}
+
+export function inviteEmail(details: InviteDetails, timeZone: string, link: string) {
+  const { from, hello, summary } = parts(details, timeZone);
   const subject = `${from} invited you to play ${gameName(details.format)}`;
   return {
     subject,
     text: [
-      `Hi ${me?.name || "there"},`,
+      hello,
       `${subject}.`,
-      [timeIn(timeZone, details.beginTimestamp), court, placesText(details.format, players)]
-        .filter(Boolean)
-        .join("\n"),
+      summary,
       `Say if you can play:\n${link}`,
       `If you don't know ${from}, ignore this email.`,
+    ].join("\n\n"),
+  };
+}
+
+/** For someone who said yes when it was full. */
+export function movedUpEmail(details: InviteDetails, timeZone: string, link: string) {
+  const { from, hello, time, summary } = parts(details, timeZone);
+  return {
+    subject: `You're playing: ${time}`,
+    text: [
+      hello,
+      `A place opened up in ${from}'s game, so you're off the waitlist and playing.`,
+      summary,
+      `If you can't make it any more, say so here:\n${link}`,
     ].join("\n\n"),
   };
 }

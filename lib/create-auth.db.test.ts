@@ -67,7 +67,11 @@ test("a new account finds the schedules that its address was invited to", () =>
     await queries.addSchedule(db, olive!.id, { beginTimestamp: new Date("2100-01-01"), reservationId: null });
     const [schedule] = await queries.listSchedules(db, olive!.id, "myUpcoming");
     for (const name of ["new", "other"])
-      await queries.invite(db, olive!.id, schedule!.id, { name, email: `${name}@example.com` });
+      await queries.invite(db, olive!.id, schedule!.id, {
+        name,
+        email: `${name}@example.com`,
+        timeZone: "UTC",
+      });
 
     const { codes, askCode, signIn, whoIs } = setUp(db);
     await askCode("New@example.com");

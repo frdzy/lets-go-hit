@@ -1,11 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { withDb } from "../../db/client.ts";
 import * as queries from "../../db/queries.ts";
 import { emailSettings, requireUser } from "../../lib/auth.ts";
 import { inviteEmail, sendEmail } from "../../lib/email.ts";
 import { log } from "../../lib/log.ts";
+import { inviteLink, tellingMovedUp } from "./moved-up.server.ts";
 import { email, form, found, id, nameProblem, text, timeZone, type Refused } from "./form.ts";
 
 /** `scheduleId` is the schedule, `id` one player on it. */
@@ -40,8 +40,7 @@ async function deliver(
     return { problem: problems[invited.refused] };
   }
   const details = found(await queries.findInvite(db, invited.secret));
-  // After #, so that the browser does not send it: no log of the page's address holds it.
-  const link = `${new URL(getRequest().url).origin}/invites#${invited.secret}`;
+  const link = inviteLink(invited.secret);
   try {
     await sendEmail(emailSettings(), { to: invited.email, ...inviteEmail(details, timeZone, link) });
   } catch (error) {
@@ -59,7 +58,12 @@ export const invitePlayer = createServerFn({ method: "POST" })
     const refused = nameProblem(person.name);
     if (refused) return refused;
     return withDb(async (db) =>
-      deliver(db, scheduleId, found(await queries.invite(db, user.id, scheduleId, person)), timeZone),
+      deliver(
+        db,
+        scheduleId,
+        found(await queries.invite(db, user.id, scheduleId, { ...person, timeZone })),
+        timeZone,
+      ),
     );
   });
 
@@ -68,7 +72,12 @@ export const invitePlayerAgain = createServerFn({ method: "POST" })
   .handler(async ({ data: { scheduleId, id, timeZone } }) => {
     const user = await requireUser();
     return withDb(async (db) =>
-      deliver(db, scheduleId, found(await queries.inviteAgain(db, user.id, scheduleId, id)), timeZone),
+      deliver(
+        db,
+        scheduleId,
+        found(await queries.inviteAgain(db, user.id, scheduleId, id, timeZone)),
+        timeZone,
+      ),
     );
   });
 
@@ -76,7 +85,11 @@ export const removePlayer = createServerFn({ method: "POST" })
   .validator(form(player))
   .handler(async ({ data: { scheduleId, id } }) => {
     const user = await requireUser();
-    found(await withDb((db) => queries.removePlayer(db, user.id, scheduleId, id)));
+    found(
+      await withDb((db) =>
+        tellingMovedUp(db, scheduleId, (tx) => queries.removePlayer(tx, user.id, scheduleId, id)),
+      ),
+    );
     log.info("player.removed", { scheduleId });
   });
 
@@ -101,8 +114,14 @@ export const answerInvite = createServerFn({ method: "POST" })
   .validator(z.object({ secret, answer: z.enum(["confirmed", "declined"]) }))
   .handler(({ data }) =>
     withDb(async (db) => {
-      if (!(await queries.answerInvite(db, data.secret, data.answer))) return null;
-      log.info("player.answered", { answer: data.answer, by: "link" });
+      const player = await queries.invitedPlayer(db, data.secret, new Date());
+      if (!player) return null;
+      const { scheduleId } = player;
+      const saved = await tellingMovedUp(db, scheduleId, (tx) =>
+        queries.answerInvite(tx, data.secret, data.answer),
+      );
+      if (!saved) return null;
+      log.info("player.answered", { scheduleId, answer: data.answer, by: "link" });
       return queries.findInvite(db, data.secret);
     }),
   );
