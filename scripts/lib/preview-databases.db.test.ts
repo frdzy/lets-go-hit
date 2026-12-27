@@ -2,8 +2,9 @@ import { randomBytes } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { Client } from "pg";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { addSampleData, deleteOldPreviews, preparePreview, previewDatabase } from "./preview-databases.ts";
 
 const server = process.env.TEST_DATABASE_URL!;
@@ -111,9 +112,61 @@ test("two builds of one branch can run at once", async () => {
 test("cleanup deletes only databases of branches that are gone", async () => {
   await prepare("one");
   await prepare("two");
-  await deleteOldPreviews(server, ["main", "two"], prefix);
+  expect(await deleteOldPreviews(server, ["main", "two"], prefix)).toEqual({
+    deleted: [previewDatabase("one", prefix)],
+    left: [],
+  });
   expect(await databases()).toEqual([previewDatabase("two", prefix)]);
   expect(await query(`select 1 as found from pg_database where datname = '${other}'`)).toHaveLength(1);
+});
+
+// On Neon, the previews' role is no superuser, and a superuser of Neon's own can be in a database.
+// Only a superuser can set that up, as on GitHub.
+const [me] = await query("select rolsuper from pg_roles where rolname = current_user");
+describe.skipIf(!me!.rolsuper)("next to a superuser's session", () => {
+  let role: string;
+  let limited: string;
+  let session: Client;
+
+  beforeEach(async () => {
+    role = `role_${other}`;
+    const password = randomBytes(16).toString("hex");
+    await query(`create role ${role} login createdb password '${password}'`);
+    const url = new URL(server);
+    url.username = role;
+    url.password = password;
+    url.pathname = `/${other}`;
+    limited = url.href;
+
+    for (const branch of ["one", "two"])
+      await preparePreview(limited, previewDatabase(branch, prefix), migrations);
+    const inside = new URL(server);
+    inside.pathname = `/${previewDatabase("one", prefix)}`;
+    session = new Client({ connectionString: inside.href });
+    await session.connect();
+  });
+
+  afterEach(async () => {
+    await session.end();
+    for (const name of await databases()) await query(`drop database "${String(name)}" with (force)`);
+    await query(`drop role ${role}`);
+  });
+
+  test("cleanup waits for the session to end", async () => {
+    const cleanup = deleteOldPreviews(limited, ["main"], prefix);
+    await setTimeout(1500);
+    await session.end();
+    expect((await cleanup).left).toEqual([]);
+    expect(await databases()).toEqual([]);
+  });
+
+  test("cleanup leaves a database that stays open, and deletes the others", async () => {
+    expect(await deleteOldPreviews(limited, ["main"], prefix, 0)).toEqual({
+      deleted: [previewDatabase("two", prefix)],
+      left: [previewDatabase("one", prefix)],
+    });
+    expect(await databases()).toEqual([previewDatabase("one", prefix)]);
+  });
 });
 
 test("cleanup deletes nothing when the list of branches cannot be right", async () => {

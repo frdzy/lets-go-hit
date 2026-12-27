@@ -66,8 +66,9 @@ async function cleanup() {
     env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
   });
   const branches = heads.split("\n").flatMap((line) => line.split("\trefs/heads/")[1] ?? []);
-  const deleted = await deleteOldPreviews(setting("PREVIEW_DATABASE_URL"), branches);
-  console.log(deleted.length ? `Deleted: ${deleted.join(", ")}` : "No old databases.");
+  const { deleted, left } = await deleteOldPreviews(setting("PREVIEW_DATABASE_URL"), branches);
+  console.log(deleted.length ? `Deleted: ${deleted.join(", ")}` : "Deleted no old databases.");
+  if (left.length) console.log(`Still in use, so the next deploy tries again: ${left.join(", ")}`);
 }
 
 const command = process.argv[2];
