@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /** Both screen sizes run at once on one database, so each test makes its own people and records. */
 const unique = (word: string) =>
@@ -157,6 +157,21 @@ test("add a court and a session with a booking, change both, then delete all", a
   await expect(main(page).getByRole("link", { name: court })).toBeHidden();
 });
 
+/** The outline of a small court, or of the big one in its region. */
+async function outlineIs(court: Locator, look: "solid" | "dotted" | "dashed") {
+  const line = court.locator("rect").last();
+  await expect(line).toBeVisible();
+  const { dash, times } = await line.evaluate((rect: SVGRectElement) => {
+    const parts = (getComputedStyle(rect).strokeDasharray.match(/[\d.]+/g) ?? []).map(Number);
+    const length = rect.pathLength.baseVal || rect.getTotalLength();
+    return { dash: parts[0], times: length / parts.reduce((sum, part) => sum + part, 0) };
+  });
+  expect(dash === undefined ? "solid" : dash ? "dashed" : "dotted").toBe(look);
+  // If they do not fit a whole number of times, two of them touch where the line closes.
+  if (dash !== undefined) expect(times).toBeCloseTo(Math.round(times), 2);
+}
+const bigCourt = (page: Page, game: string) => page.getByRole("region", { name: game });
+
 test("a day in the weeks leads to a new session, then to that session in the list", async ({ page }) => {
   await sampleUser(page, "Empty");
   const weeks = page.getByRole("table", { name: "The next three weeks" });
@@ -170,6 +185,7 @@ test("a day in the weeks leads to a new session, then to that session in the lis
   await page.getByLabel("Game").selectOption("Singles");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Empty (you): confirmed")).toBeVisible();
+  await outlineIs(bigCourt(page, "Singles"), "dotted");
 
   // A second one on the same day, later, as a walk-on
   await page.getByRole("link", { name: "Calendar" }).click();
@@ -180,6 +196,7 @@ test("a day in the weeks leads to a new session, then to that session in the lis
   await page.getByLabel("Which court").selectOption("Golden Gate Park");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(main(page)).toContainText("Walk-on at Golden Gate Park");
+  await outlineIs(bigCourt(page, "Doubles"), "dashed");
 
   const date = new Date(begin).toLocaleDateString("en-US", {
     month: "short",
@@ -206,6 +223,7 @@ test("a day in the weeks leads to a new session, then to that session in the lis
   await page.getByLabel("Booked until").fill(begin.replace("18:00", "19:30"));
   await page.getByRole("button", { name: "Save" }).click();
   await expect(main(page)).toContainText("Made-up Tennis Club until 7:30");
+  await outlineIs(bigCourt(page, "Singles"), "solid");
   await page.getByRole("link", { name: "Calendar" }).click();
   await expect(list.first()).toContainText("Made-up Tennis Club until 7:30");
   await expect(list.getByRole("link", { name: "Add court" })).toBeHidden();
@@ -214,9 +232,9 @@ test("a day in the weeks leads to a new session, then to that session in the lis
 test("the calendar shows each kind of court, and who waits", async ({ page }) => {
   await sampleUser(page, "Olive");
   const list = main(page).getByRole("listitem");
-  await expect(list.getByRole("img", { name: "Needs a court, 1 of 2 players", exact: true })).toBeVisible();
-  await expect(list.getByRole("img", { name: "Walk-on, 3 of 4 players" })).toBeVisible();
-  await expect(list.getByRole("img", { name: "Court booked, 4 of 4 players, 2 waiting" })).toBeVisible();
+  await outlineIs(list.getByRole("img", { name: "Needs a court, 1 of 2 players", exact: true }), "dotted");
+  await outlineIs(list.getByRole("img", { name: "Walk-on, 3 of 4 players" }), "dashed");
+  await outlineIs(list.getByRole("img", { name: "Court booked, 4 of 4 players, 2 waiting" }), "solid");
   await fits(page);
 });
 
@@ -306,6 +324,7 @@ test("a friend answers an invite without an account", async ({ page, browser }) 
   await expect(friend.getByRole("heading", { name: "Empty invited you to play doubles" })).toBeVisible();
   const places = friend.getByRole("region", { name: "Doubles" }).getByRole("listitem");
   await expect(places).toHaveText(["Empty", "Alice", "TBD", "Maybe you?"]);
+  await outlineIs(bigCourt(friend, "Doubles"), "dotted");
   await friend.getByRole("button", { name: "I’m in" }).click();
   await expect(friend.getByText("You’re in")).toBeVisible();
   await expect(places).toHaveText(["Empty", "Alice", "Lee", "TBD"]);
