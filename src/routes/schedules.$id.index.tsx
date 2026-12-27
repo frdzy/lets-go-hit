@@ -1,10 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { answersFor } from "../../lib/places.ts";
 import { ActionForm } from "../components/action-form.tsx";
 import { useChanges } from "../components/changes.tsx";
+import { Court } from "../components/court.tsx";
 import { DeleteButton } from "../components/delete-button.tsx";
+import { Players } from "../components/players.tsx";
 import { Time } from "../components/time.tsx";
-import { button, Details, Heading, link, nameOr, SubmitButton } from "../components/ui.tsx";
-import { confirmSchedule, deleteSchedule, getSchedule } from "../server/schedules.functions.ts";
+import { button, Details, Heading, link, nameOr, plainButton, SubmitButton } from "../components/ui.tsx";
+import { answerSchedule, deleteSchedule, getSchedule } from "../server/schedules.functions.ts";
 
 export const Route = createFileRoute("/schedules/$id/")({
   loader: ({ params }) => getSchedule({ data: params.id }),
@@ -12,15 +15,31 @@ export const Route = createFileRoute("/schedules/$id/")({
 });
 
 function Schedule() {
-  const { id, reservation, ...schedule } = Route.useLoaderData();
-  const { shows } = useChanges();
-  const players = schedule.players.map((player) => ({
-    ...player,
-    confirmed: player.confirmed || (player.me && shows("confirmed", id)),
-  }));
+  const { withMyAnswer } = useChanges();
+  const { id, reservation, format, players, mine, ...schedule } = withMyAnswer(Route.useLoaderData());
+  // The creator deletes the schedule in place of saying no.
+  const answers = answersFor(format, players).filter(({ answer }) => !mine || answer === "confirmed");
   return (
     <>
       <Heading title={<Time at={schedule.beginTimestamp} />} />
+      <Court format={format} players={players} />
+      {answers.length > 0 && (
+        <div className="mb-8 flex flex-wrap gap-2">
+          {answers.map(({ answer, label }) => (
+            <ActionForm
+              key={answer}
+              action={answerSchedule}
+              instant={{ kind: answer, id }}
+              problem="Could not save your answer. Try again."
+            >
+              <input type="hidden" name="id" value={id} />
+              <input type="hidden" name="answer" value={answer} />
+              <SubmitButton className={answer === "confirmed" ? button : plainButton}>{label}</SubmitButton>
+            </ActionForm>
+          ))}
+        </div>
+      )}
+      <Players scheduleId={id} format={format} players={players} mine={mine} />
       <Details
         rows={[
           [
@@ -31,40 +50,17 @@ function Schedule() {
               </Link>
             ),
           ],
-          [
-            "Players",
-            <ul key="players">
-              {players.map(({ id, name, me, confirmed }) => (
-                <li key={id}>
-                  {nameOr(name)}
-                  {me && " (you)"}: {confirmed ? "confirmed" : "invited"}
-                </li>
-              ))}
-            </ul>,
-          ],
           ["Created by", nameOr(schedule.createdBy)],
         ]}
       />
-      <div className="flex gap-4">
-        {players.some(({ me, confirmed }) => me && !confirmed) && (
-          <ActionForm
-            action={confirmSchedule}
-            instant={{ kind: "confirmed", id }}
-            problem="Could not confirm. Try again."
-          >
-            <input type="hidden" name="id" value={id} />
-            <SubmitButton>Confirm</SubmitButton>
-          </ActionForm>
-        )}
-        {schedule.mine && (
-          <>
-            <Link to="/schedules/$id/edit" params={{ id }} className={button}>
-              Edit
-            </Link>
-            <DeleteButton id={id} name="this schedule" list="/" action={deleteSchedule} />
-          </>
-        )}
-      </div>
+      {mine && (
+        <div className="flex gap-4">
+          <Link to="/schedules/$id/edit" params={{ id }} className={button}>
+            Edit
+          </Link>
+          <DeleteButton id={id} name="this schedule" list="/" action={deleteSchedule} />
+        </div>
+      )}
     </>
   );
 }

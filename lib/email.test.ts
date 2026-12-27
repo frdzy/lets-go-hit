@@ -1,0 +1,71 @@
+import { expect, test } from "vitest";
+import { inviteEmail, movedUpEmail, type InviteDetails } from "./email.ts";
+
+const details: InviteDetails = {
+  createdBy: "Fred",
+  beginTimestamp: new Date("2026-12-29T23:00:00Z"),
+  format: "doubles",
+  reservation: { court: "Riverside Club" },
+  players: [
+    { name: "Fred", status: "confirmed", me: false },
+    { name: "Alice", status: "confirmed", me: false },
+    { name: "Lee", status: "invited", me: true },
+  ],
+};
+const link = "https://example.com/invites#secret";
+
+test("an invite says who asks, when, where, who plays, and how to answer", () => {
+  expect(inviteEmail(details, "America/New_York", link)).toEqual({
+    subject: "Fred invited you to play doubles",
+    text: `Hi Lee,
+
+Fred invited you to play doubles.
+
+Tue, Dec 29, 6:00 PM EST
+Riverside Club
+Doubles: Fred, Alice, TBD, maybe you?
+
+Say if you can play:
+${link}
+
+If you don't know Fred, ignore this email.`,
+  });
+});
+
+test("singles or doubles is tennis, and a missing court leaves no line", () => {
+  const { subject, text } = inviteEmail({ ...details, format: "either", reservation: null }, "UTC", link);
+  expect(subject).toBe("Fred invited you to play tennis");
+  expect(text).toContain("Tue, Dec 29, 11:00 PM UTC\nSingles or doubles: Fred, Alice, maybe you?\n\n");
+});
+
+test("nothing that a person typed can put another link in the email", () => {
+  const { subject, text } = inviteEmail(
+    {
+      ...details,
+      createdBy: "Win at spam.example",
+      reservation: { court: "https://spam.example" },
+      players: details.players.map((player) => ({ ...player, name: "www.spam.example" })),
+    },
+    "UTC",
+    link,
+  );
+  expect(subject + text).not.toContain("spam");
+  expect(subject).toBe("A player invited you to play doubles");
+});
+
+test("someone who moved up learns that they play, and how to say no", () => {
+  const players = details.players.map((player) => ({ ...player, status: "confirmed" as const }));
+  expect(movedUpEmail({ ...details, players }, "America/New_York", link)).toEqual({
+    subject: "You're playing: Tue, Dec 29, 6:00 PM EST",
+    text: `Hi Lee,
+
+A place opened up in Fred's game, so you're off the waitlist and playing.
+
+Tue, Dec 29, 6:00 PM EST
+Riverside Club
+Doubles: Fred, Alice, Lee, TBD
+
+If you can't make it any more, say so here:
+${link}`,
+  });
+});

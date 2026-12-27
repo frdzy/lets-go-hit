@@ -4,15 +4,18 @@ import { expect, test, type Page } from "@playwright/test";
 const unique = (word: string) =>
   `${word}-${test.info().project.name}-${Math.random().toString(36).slice(2, 8)}`;
 
-async function readCode(email: string) {
-  let code: string | undefined;
+/** What the last email to this address holds, once it has come. */
+async function readMail(email: string, what: RegExp) {
+  let found: string | undefined;
   await expect(async () => {
     const mails = (await (await fetch(process.env.MAILBOX_URL!)).json()) as { to: string[]; text: string }[];
-    code = mails.findLast(({ to }) => to.includes(email.toLowerCase()))?.text.match(/\d{6}/)?.[0];
-    expect(code).toBeDefined();
+    found = mails.findLast(({ to }) => to.includes(email.toLowerCase()))?.text.match(what)?.[0];
+    expect(found).toBeDefined();
   }).toPass();
-  return code!;
+  return found!;
 }
+const readCode = (email: string) => readMail(email, /\d{6}/);
+const readLink = (email: string) => readMail(email, /http\S+\/invites#\S+/);
 
 const sampleUser = async (page: Page, name: string) => {
   await page.goto("/login");
@@ -146,7 +149,7 @@ test("a player sees a schedule and confirms, but cannot change it", async ({ pag
   await expect(page.getByRole("link", { name: "Edit" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Delete" })).toBeHidden();
   // The other screen size can be first.
-  const confirm = page.getByRole("button", { name: "Confirm" });
+  const confirm = page.getByRole("button", { name: "I’m in" });
   if (await confirm.isVisible()) {
     const letGo = await hold(page, "POST");
     await confirm.click();
@@ -168,6 +171,143 @@ test("a player sees a schedule and confirms, but cannot change it", async ({ pag
   await sampleUser(page, "Empty");
   await page.goto(address);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
+/** A new schedule of Empty, open on the page. Each test takes a day of its own, so it finds the right one. */
+async function newSchedule(page: Page, game: string) {
+  const day = String(1 + Math.floor(Math.random() * 28)).padStart(2, "0");
+  const month = String(1 + Math.floor(Math.random() * 12)).padStart(2, "0");
+  const year = 2040 + Math.floor(Math.random() * 50);
+  const begin = `${year}-${month}-${day}T18:00`;
+  await sampleUser(page, "Empty");
+  await page.getByRole("link", { name: "New schedule" }).click();
+  await page.getByLabel("Begin").fill(begin);
+  await page.getByLabel("Game").selectOption(game);
+  await page.getByRole("button", { name: "Save" }).click();
+  const date = new Date(begin).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  await main(page).getByRole("listitem").filter({ hasText: date }).first().getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Players" })).toBeVisible();
+}
+
+async function inviteFriend(page: Page, name: string, email: string) {
+  await page.getByRole("button", { name: "Invite a friend" }).click();
+  await page.getByLabel("Friend’s name").fill(name);
+  await page.getByLabel("Friend’s email").fill(email);
+  await page.getByRole("button", { name: "Send invite" }).click();
+  await expect(page.getByText(`${name}: invited`)).toBeVisible();
+}
+
+test("a friend answers an invite without an account", async ({ page, browser }) => {
+  const email = `${unique("lee")}@example.com`;
+  await newSchedule(page, "Doubles");
+  const court = page.getByRole("region", { name: "Doubles" }).getByRole("listitem");
+  await expect(court).toHaveText(["Empty", "TBD", "TBD", "TBD"]);
+
+  await page.getByRole("button", { name: "Add confirmed name" }).click();
+  await page.getByLabel("Name").fill("Visit spam.example");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("A name can't have a web address in it.");
+  await page.getByLabel("Name").fill("Alice");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Alice: confirmed")).toBeVisible();
+  await expect(court).toHaveText(["Empty", "Alice", "TBD", "TBD"]);
+
+  await page.getByRole("button", { name: "Invite a friend" }).click();
+  await page.getByRole("button", { name: "Phone" }).click();
+  await expect(page.getByText("Phone invites are coming soon")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send invite" })).toBeHidden();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await inviteFriend(page, "Lee", email);
+  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText("email not sent")).toBeHidden();
+  await expect(court).toHaveText(["Empty", "Alice", "Lee?", "TBD"]);
+
+  const friend = await (await browser.newContext()).newPage();
+  await friend.goto(await readLink(email));
+  await expect(friend.getByRole("heading", { name: "Empty invited you to play doubles" })).toBeVisible();
+  const places = friend.getByRole("region", { name: "Doubles" }).getByRole("listitem");
+  await expect(places).toHaveText(["Empty", "Alice", "TBD", "Maybe you?"]);
+  await friend.getByRole("button", { name: "I’m in" }).click();
+  await expect(friend.getByText("You’re in")).toBeVisible();
+  await expect(places).toHaveText(["Empty", "Alice", "Lee", "TBD"]);
+  await expect(friend.getByRole("link", { name: "Sign in to see your schedules" })).toBeVisible();
+  const overflow = await friend.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  await friend.reload();
+  await friend.getByRole("button", { name: "Can’t make it" }).click();
+  await expect(friend.getByText("You can’t make it")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Lee: can’t make it")).toBeVisible();
+});
+
+test("the next one waits when it is full, and moves up when someone leaves", async ({ page, browser }) => {
+  const email = `${unique("lee")}@example.com`;
+  page.on("dialog", (dialog) => dialog.accept());
+  await newSchedule(page, "Singles");
+  await page.getByRole("button", { name: "Add confirmed name" }).click();
+  await page.getByLabel("Name").fill("Ana");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Ana: confirmed")).toBeVisible();
+  await inviteFriend(page, "Lee", email);
+
+  const friend = await (await browser.newContext()).newPage();
+  const link = await readLink(email);
+  await friend.goto(link);
+  await friend.getByRole("button", { name: "Join the waitlist" }).click();
+  await expect(friend.getByText("You are number 1 on the waitlist")).toBeVisible();
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Ana:" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(page.getByText("Ana: confirmed")).toBeHidden();
+  await expect(page.getByText("Lee: confirmed")).toBeVisible();
+  await friend.reload();
+  await expect(friend.getByText("You’re in")).toBeVisible();
+  // The email about it has a link of its own.
+  await readMail(email, /off the waitlist/);
+  const second = await readLink(email);
+  expect(second).not.toBe(link);
+  await friend.goto(second);
+  await expect(friend.getByText("You’re in")).toBeVisible();
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Lee:" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(page.getByText("Lee: confirmed")).toBeHidden();
+  await friend.reload();
+  await expect(friend.getByRole("heading", { name: "This invite no longer works" })).toBeVisible();
+});
+
+test("someone with an account has the invite in their list", async ({ page, browser }) => {
+  await newSchedule(page, "Singles or doubles");
+  await inviteFriend(page, "G", "gus@example.com");
+  const address = page.url();
+  const friend = await (await browser.newContext()).newPage();
+  await sampleUser(friend, "Gus");
+  await friend.goto(address);
+  await expect(friend.getByRole("button", { name: "Invite a friend" })).toBeHidden();
+  await expect(friend.getByText("gus@example.com")).toBeHidden();
+  await expect(friend.getByRole("region", { name: "Singles or doubles" }).getByRole("listitem")).toHaveText([
+    "Empty",
+    "Maybe you?",
+    "TBD if doubles",
+    "TBD if doubles",
+  ]);
+  await friend.getByRole("button", { name: "I’m in" }).click();
+  await expect(friend.getByText("(you): confirmed")).toBeVisible();
+  await friend.getByRole("button", { name: "Can’t make it" }).click();
+  await expect(friend.getByText("(you): can’t make it")).toBeVisible();
+  await expect(friend.getByRole("button", { name: "I’m in" })).toBeVisible();
 });
 
 test("each click shows something before the server answers", async ({ page }) => {

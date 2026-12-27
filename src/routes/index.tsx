@@ -4,6 +4,7 @@ import { z } from "zod";
 import { useChanges } from "../components/changes.tsx";
 import { Time } from "../components/time.tsx";
 import { button, Heading, link, List, Loading, nameOr, tab } from "../components/ui.tsx";
+import { formatName, statusText } from "../../lib/places.ts";
 import { getHome } from "../server/schedules.functions.ts";
 import { Route as Root } from "./__root.tsx";
 
@@ -46,8 +47,10 @@ function Pending() {
 }
 
 function Home() {
-  const { shows } = useChanges();
-  const schedules = Route.useLoaderData()?.filter(({ id }) => !shows("deleted", id));
+  const { shows, withMyAnswer } = useChanges();
+  const schedules = Route.useLoaderData()
+    ?.filter(({ id }) => !shows("deleted", id))
+    .map(withMyAnswer);
 
   if (!schedules)
     return (
@@ -72,11 +75,12 @@ function Home() {
               </Link>
               {schedule.reservation && <div className="break-words">{schedule.reservation.court}</div>}
               <div className="break-words">
+                {formatName[schedule.format]}:{" "}
                 {schedule.players
-                  .map(
-                    ({ name, me, confirmed }) =>
-                      `${nameOr(name)}${confirmed || (me && shows("confirmed", schedule.id)) ? "" : " (invited)"}`,
-                  )
+                  .map((player) => {
+                    const status = statusText(schedule.format, schedule.players, player);
+                    return `${nameOr(player.name)}${status === "confirmed" ? "" : ` (${status})`}`;
+                  })
                   .join(", ")}
               </div>
             </li>

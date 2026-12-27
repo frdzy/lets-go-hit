@@ -56,11 +56,13 @@ test("people keep their schedules, reservations and courts", async () => {
     // Prisma wrote UTC, so this must not move with the time zone of the machine.
     beginTimestamp: new Date("2030-01-01T10:00:00Z"),
     createdBy: "Olive",
+    // Nobody was asked if it is singles or doubles.
+    format: "either",
     mine: true,
     reservation: { id: "reservation", court: "Made-up Park" },
     players: [
-      { id: "c-2", name: "", me: false, confirmed: false },
-      { id: "c-1", name: "Olive", me: true, confirmed: true },
+      { id: "c-1", name: "Olive", me: true, status: "confirmed", invitation: null },
+      { id: "c-2", name: "", me: false, status: "invited", invitation: null },
     ],
   });
   expect(await queries.listCourts(db, "u-olive")).toMatchObject([{ id: "court", mine: true }]);

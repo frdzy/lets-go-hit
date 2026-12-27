@@ -4,9 +4,11 @@ import { z } from "zod";
 import { withDb } from "../../db/client.ts";
 import * as queries from "../../db/queries.ts";
 import { currentUser, requireUser } from "../../lib/auth.ts";
-import { form, found, id, optionalText, time } from "./form.ts";
+import { log } from "../../lib/log.ts";
+import { tellingMovedUp } from "./moved-up.server.ts";
+import { form, format, found, id, optionalText, time } from "./form.ts";
 
-const input = z.object({ beginTimestamp: time, reservationId: optionalText });
+const input = z.object({ beginTimestamp: time, reservationId: optionalText, format });
 const done = () => redirect({ to: "/", statusCode: 303 });
 
 /** Null for a visitor. A person without a name gives one first, because other players see it. */
@@ -43,7 +45,10 @@ export const updateSchedule = createServerFn({ method: "POST" })
   .validator(form(input.extend({ id })))
   .handler(async ({ data: { id, ...schedule } }) => {
     const user = await requireUser();
-    found(await withDb((db) => queries.updateSchedule(db, user.id, id, schedule)));
+    // Doubles have more places than singles, so this can end someone's wait too.
+    found(
+      await withDb((db) => tellingMovedUp(db, id, (tx) => queries.updateSchedule(tx, user.id, id, schedule))),
+    );
     throw done();
   });
 
@@ -55,9 +60,15 @@ export const deleteSchedule = createServerFn({ method: "POST" })
     throw done();
   });
 
-export const confirmSchedule = createServerFn({ method: "POST" })
-  .validator(form(z.object({ id })))
+/** A player with an account answers. A guest uses the link, see players.functions.ts. */
+export const answerSchedule = createServerFn({ method: "POST" })
+  .validator(form(z.object({ id, answer: z.enum(["confirmed", "declined"]) })))
   .handler(async ({ data }) => {
     const user = await requireUser();
-    found(await withDb((db) => queries.confirm(db, user.id, data.id)));
+    found(
+      await withDb((db) =>
+        tellingMovedUp(db, data.id, (tx) => queries.answerSchedule(tx, user.id, data.id, data.answer)),
+      ),
+    );
+    log.info("player.answered", { scheduleId: data.id, answer: data.answer, by: "account" });
   });

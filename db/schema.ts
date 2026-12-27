@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   type PgColumn,
 } from "drizzle-orm/pg-core";
+import type { Format } from "../lib/places.ts";
 
 /**
  * The first six tables come from the RedwoodJS app and keep its names, so its data stays as it is.
@@ -70,22 +71,67 @@ export const schedules = pgTable(
     beginTimestamp: time().notNull(),
     reservationId: text().references(() => reservations.id, { onDelete: "set null" }),
     createdByUserId: userId().notNull(),
+    /** With "either", it depends on who comes. */
+    format: text().$type<Format>().notNull().default("either"),
   },
   (table) => [index().on(table.createdByUserId), index().on(table.reservationId)],
 );
 
+/** A player on a schedule: an account, or a guest who has only a name. */
 export const confirmations = pgTable(
   "Confirmation",
   {
     id: id(),
-    playerId: userId().notNull(),
-    /** "confirmed". Anything else means invited. */
+    playerId: userId(),
+    /** What the person who added this player typed. */
+    guestName: text(),
+    /** "confirmed" or "declined". Anything else means invited. */
     status: text(),
+    /** The first to confirm get the places. Empty for those from before, who come first. */
+    confirmedAt: timestamp({ withTimezone: true }),
     scheduleId: text()
       .notNull()
       .references(() => schedules.id, { onDelete: "cascade" }),
   },
   (table) => [index().on(table.playerId), index().on(table.scheduleId)],
+);
+
+/** The links that a player got by email. */
+export const invitations = pgTable(
+  "Invitation",
+  {
+    id: id(),
+    confirmationId: text()
+      .notNull()
+      .unique()
+      .references(() => confirmations.id, { onDelete: "cascade" }),
+    /** In small letters. Only the person who typed it sees it. */
+    email: text().notNull(),
+    /** One for each link that works: a later email about the same schedule has its own. */
+    hashedSecrets: text().array().notNull(),
+    /** Of the person who invited, for the times in emails. */
+    timeZone: text().notNull(),
+    /** False until the email service has taken the email. */
+    sent: boolean().notNull().default(false),
+    createdAt: now(),
+  },
+  (table) => [index().on(table.email), index().using("gin", table.hashedSecrets)],
+);
+
+/** One row for each email, for the limits. It stays when the player is removed. */
+export const inviteEmails = pgTable(
+  "InviteEmail",
+  {
+    id: id(),
+    byUserId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    scheduleId: text().notNull(),
+    email: text().notNull(),
+    kind: text().$type<"invite" | "movedUp">().notNull(),
+    createdAt: now(),
+  },
+  (table) => [index().on(table.byUserId, table.createdAt)],
 );
 
 /* Better Auth reads and writes the tables below. The names of the columns are its own. */
