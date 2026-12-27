@@ -77,7 +77,7 @@ sequenceDiagram
 2. GitHub tells the live build about the push.
 3. Live build applies new migrations to the live database.
 4. Live build deploys the live app.
-5. Live build runs the preview script, which asks GitHub which branches exist and deletes the preview databases of all others.
+5. Live build runs the preview script, which asks GitHub which branches exist and deletes the preview databases of all others. One that the server itself still uses after 30 seconds stays until the next merge.
 
 Does not touch: Preview build, Access, Resend
 

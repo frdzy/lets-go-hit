@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { setTimeout } from "node:timers/promises";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -54,9 +55,25 @@ async function refusePeople(client: pg.Client) {
 const exists = async (client: pg.Client, name: string) =>
   Boolean((await client.query("select from pg_database where datname = $1", [name])).rowCount);
 
-async function drop(client: pg.Client, name: string) {
+/** A superuser of the server itself has the database open. Our role cannot end that session, only wait. */
+const inUseByServer = (error: unknown) =>
+  error instanceof pg.DatabaseError &&
+  error.code === "42501" &&
+  error.message === "permission denied to terminate process";
+
+const WAIT_MS = 30_000;
+
+async function drop(client: pg.Client, name: string, deadline = Date.now() + WAIT_MS) {
   if (!name.startsWith(PREFIX)) throw new Error(`${name} is not a preview database.`);
-  await client.query(`drop database if exists ${client.escapeIdentifier(name)} with (force)`);
+  for (;;) {
+    try {
+      await client.query(`drop database if exists ${client.escapeIdentifier(name)} with (force)`);
+      return;
+    } catch (error) {
+      if (!inUseByServer(error) || Date.now() >= deadline) throw error;
+      await setTimeout(1000);
+    }
+  }
 }
 
 /** False when a migration changed, or came in between, after the database was made. */
@@ -104,8 +121,16 @@ export async function addSampleData(url: string, email: string) {
   );
 }
 
-/** Deletes the databases of branches that are gone. `branches` holds all that still exist. */
-export async function deleteOldPreviews(server: string, branches: string[], prefix = PREFIX) {
+/**
+ * Deletes the databases of branches that are gone. `branches` holds all that still exist.
+ * `left` are those that stayed in use. The next cleanup tries them again.
+ */
+export async function deleteOldPreviews(
+  server: string,
+  branches: string[],
+  prefix = PREFIX,
+  waitMs = WAIT_MS,
+) {
   if (!branches.includes("main")) throw new Error("The list of branches has no main, so it cannot be right.");
   const keep = new Set(branches.map((branch) => previewDatabase(branch, prefix)));
   return connected(server, async (client) => {
@@ -115,7 +140,18 @@ export async function deleteOldPreviews(server: string, branches: string[], pref
       [prefix],
     );
     const old = rows.map(({ datname }) => datname).filter((name) => !keep.has(name));
-    for (const name of old) await drop(client, name);
-    return old;
+    const deadline = Date.now() + waitMs;
+    const deleted: string[] = [];
+    const left: string[] = [];
+    for (const name of old) {
+      try {
+        await drop(client, name, deadline);
+        deleted.push(name);
+      } catch (error) {
+        if (!inUseByServer(error)) throw error;
+        left.push(name);
+      }
+    }
+    return { deleted, left };
   });
 }

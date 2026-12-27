@@ -20,7 +20,7 @@ Each merge to main goes live. GitHub tells Cloudflare about the push, and Cloudf
 
 1. Apply new migrations to the live database. If one fails, nothing is deployed and the version that is live stays.
 2. Deploy the app.
-3. Delete the databases of previews whose branch is gone. If only this fails, the build is red but the new version is live.
+3. Delete the databases of previews whose branch is gone. One that Neon itself still uses stays until the next merge. If only this step fails, the build is red but the new version is live.
 
 Cloudflare does not wait for the tests on GitHub. So GitHub lets a pull request merge only when its `check` job passes and the branch is up to date with main.
 
