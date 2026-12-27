@@ -6,6 +6,6 @@ test("several browsers can sign in as the same sample user at once", async ({ br
   );
   await Promise.all(pages.map((page) => page.goto("/login")));
   await Promise.all(pages.map((page) => page.getByRole("button", { name: "Large", exact: true }).click()));
-  for (const page of pages) await expect(page.getByRole("heading", { name: "Schedules" })).toBeVisible();
+  for (const page of pages) await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
   await Promise.all(pages.map((page) => page.context().close()));
 });

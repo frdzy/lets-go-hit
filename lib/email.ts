@@ -30,7 +30,7 @@ export type InviteDetails = {
   createdBy: string;
   beginTimestamp: Date;
   format: Format;
-  reservation: { court: string } | null;
+  court: { kind: "needed" } | { kind: "booked" | "walkOn"; name: string };
   players: Player[];
 };
 
@@ -51,7 +51,8 @@ function timeIn(timeZone: string, at: Date) {
 function parts(details: InviteDetails, timeZone: string) {
   const players = details.players.map((player) => ({ ...player, name: plainOr(player.name, "A player") }));
   const time = timeIn(timeZone, details.beginTimestamp);
-  const court = plainOr(details.reservation?.court, null);
+  const name = details.court.kind === "needed" ? null : plainOr(details.court.name, null);
+  const court = name && details.court.kind === "walkOn" ? `Walk-on at ${name}` : name;
   return {
     from: plainOr(details.createdBy, "A player"),
     hello: `Hi ${players.find((player) => player.me)?.name || "there"},`,

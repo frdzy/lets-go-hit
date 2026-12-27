@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useHydrated, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { answersFor, arrange, gameName, type Answer } from "../../lib/places.ts";
+import { CourtLine } from "../components/court-line.tsx";
 import { Court } from "../components/court.tsx";
-import { Clock, Time } from "../components/time.tsx";
+import { Time } from "../components/time.tsx";
 import {
   Busy,
   button,
@@ -73,7 +74,7 @@ function Invite({ secret }: { secret: string }) {
     setBusy(null);
   }
 
-  const { format, players, reservation } = invite;
+  const { format, players, court, beginTimestamp, endTimestamp } = invite;
   const you = players.find((player) => player.me);
   const waiting = you ? arrange(format, players).waiting.indexOf(you) : -1;
   const said =
@@ -87,13 +88,11 @@ function Invite({ secret }: { secret: string }) {
       <Heading title={`${nameOr(invite.createdBy)} invited you to play ${gameName(format)}`} />
       <div className="mb-6">
         <p className="font-medium">
-          <Time at={invite.beginTimestamp} />
+          <Time at={beginTimestamp} until={endTimestamp} />
         </p>
-        {reservation && (
-          <p className="break-words">
-            {reservation.court} until <Clock at={reservation.endTimestamp} />
-          </p>
-        )}
+        <p className="break-words">
+          <CourtLine court={court} begin={beginTimestamp} />
+        </p>
       </div>
       <Court format={format} players={players} />
       <p role="status" className="mb-4 font-medium empty:hidden">
@@ -120,7 +119,7 @@ function Invite({ secret }: { secret: string }) {
       {said && (
         <p className="mt-8">
           <Link to={me ? "/" : "/login"} className={link}>
-            {me ? "See your schedules" : "Sign in to see your schedules"}
+            {me ? "See your calendar" : "Sign in to see your calendar"}
           </Link>
         </p>
       )}

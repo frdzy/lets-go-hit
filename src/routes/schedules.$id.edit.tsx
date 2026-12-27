@@ -1,22 +1,23 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ScheduleForm } from "../components/schedule-form.tsx";
 import { Heading } from "../components/ui.tsx";
-import { getOpenReservations, getSchedule } from "../server/schedules.functions.ts";
+import { getCourts } from "../server/courts.functions.ts";
+import { getSchedule } from "../server/schedules.functions.ts";
 
 export const Route = createFileRoute("/schedules/$id/edit")({
   loader: {
     // A field keeps the value that it starts with, so never start with old data.
     staleReloadMode: "blocking",
     handler: async ({ params }) => {
-      const [schedule, open] = await Promise.all([getSchedule({ data: params.id }), getOpenReservations()]);
+      const [schedule, courts] = await Promise.all([getSchedule({ data: params.id }), getCourts()]);
       if (!schedule.mine) throw notFound();
-      return { schedule, open };
+      return { schedule, courts };
     },
   },
-  component: function EditSchedule() {
+  component: function EditSession() {
     return (
       <>
-        <Heading title="Edit schedule" />
+        <Heading title="Edit session" />
         <ScheduleForm {...Route.useLoaderData()} />
       </>
     );

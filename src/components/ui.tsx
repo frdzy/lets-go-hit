@@ -1,5 +1,5 @@
 import { useHydrated } from "@tanstack/react-router";
-import { createContext, use, type ComponentProps, type ReactNode } from "react";
+import { createContext, use, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { toFieldValue } from "./time.tsx";
 
 /*
@@ -76,7 +76,17 @@ export const TextField = ({
 );
 
 /** Fills in the time after the scripts load, because only the browser knows the time zone. */
-export function TimeField({ label, name, at }: FieldProps & { at?: Date }) {
+export function TimeField({
+  label,
+  name,
+  at,
+  value = "",
+  required = true,
+}: FieldProps & {
+  at?: Date | null;
+  /** The person's own time, for a field without `at`. */
+  value?: string;
+}) {
   const hydrated = useHydrated();
   return (
     <Label text={label}>
@@ -84,9 +94,9 @@ export function TimeField({ label, name, at }: FieldProps & { at?: Date }) {
         key={String(hydrated)}
         type="datetime-local"
         name={name}
-        required
+        required={required}
         className={field}
-        defaultValue={hydrated && at ? toFieldValue(at) : ""}
+        defaultValue={hydrated && at ? toFieldValue(at) : value}
       />
     </Label>
   );
@@ -102,6 +112,40 @@ export const SelectField = ({
       {children}
     </select>
   </Label>
+);
+
+const choice = `${plainButton} flex-1 aria-pressed:bg-green-800/15 aria-pressed:text-green-900 dark:aria-pressed:bg-green-300/20 dark:aria-pressed:text-green-200`;
+
+/** One of a few, all in sight. */
+export const Choices = <T extends string>({
+  label,
+  value,
+  options,
+  onChoose,
+}: {
+  label: string;
+  value: T;
+  options: [T, string][];
+  onChoose: (value: T, event: MouseEvent<HTMLButtonElement>) => void;
+}) => (
+  <div role="group" aria-label={label}>
+    <span aria-hidden className="mb-1 block font-medium">
+      {label}
+    </span>
+    <div className="flex flex-wrap gap-2">
+      {options.map(([option, text]) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={option === value}
+          className={choice}
+          onClick={(event) => onChoose(option, event)}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  </div>
 );
 
 export const List = ({ children }: { children: ReactNode }) => (

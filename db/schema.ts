@@ -69,12 +69,20 @@ export const schedules = pgTable(
   {
     id: id(),
     beginTimestamp: time().notNull(),
+    /** Only a target: people play longer when the court is free. A reservation's end is a hard limit. */
+    endTimestamp: time(),
+    /** Booked with a reservation, a try without one with a walk-on court, and neither needs a court. */
     reservationId: text().references(() => reservations.id, { onDelete: "set null" }),
+    walkOnCourtId: text().references(() => courtLocations.id, { onDelete: "set null" }),
     createdByUserId: userId().notNull(),
     /** With "either", it depends on who comes. */
     format: text().$type<Format>().notNull().default("either"),
   },
-  (table) => [index().on(table.createdByUserId), index().on(table.reservationId)],
+  (table) => [
+    index().on(table.createdByUserId),
+    index().on(table.reservationId),
+    index().on(table.walkOnCourtId),
+  ],
 );
 
 /** A player on a schedule: an account, or a guest who has only a name. */

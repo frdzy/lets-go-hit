@@ -12,10 +12,10 @@ import { email, form, found, id, nameProblem, text, timeZone, type Refused } fro
 const player = z.object({ scheduleId: id, id });
 
 const problems: Record<queries.Refusal, string> = {
-  duplicate: "This person is on this schedule already.",
+  duplicate: "This person is in this session already.",
   limit: `You can send ${queries.inviteLimits.perDay} invites a day. Try again tomorrow.`,
-  addressLimit: "This person got enough emails about this schedule. Ask them in another way.",
-  over: "This schedule has begun, so the link would not work.",
+  addressLimit: "This person got enough emails about this session. Ask them in another way.",
+  over: "This session has begun, so the link would not work.",
 };
 
 export const addConfirmedName = createServerFn({ method: "POST" })

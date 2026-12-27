@@ -44,7 +44,7 @@ Use the `ship` skill to send finished work.
 ## Look
 - No gray explanation text.
 - Add a tooltip only for something advanced that people cannot guess.
-- One look for each meaning, see `src/components/ui.tsx`. Filled or with a border: it does something. Underlined: it opens another page. Tinted: the page that is open now, or the choice that is on. The places on a court are the exception, see `src/components/court.tsx`.
+- One look for each meaning, see `src/components/ui.tsx`. Filled or with a border: it does something. Underlined: it opens another page. Tinted: the page that is open now, or the choice that is on. The places on a court and the days of the calendar are the exceptions, see `src/components/court.tsx` and `src/components/weeks.tsx`.
 
 ## Web app
 TanStack Start on Cloudflare Workers, with React, Tailwind and Drizzle.
@@ -58,7 +58,9 @@ TanStack ships guides for agents that match the installed version. Read the one 
 | `src/server/*.functions.ts` | Server functions: code that a page calls and that runs on the server |
 | `db/` | Schema, queries, sample data |
 | `drizzle/` | Generated migrations. Never edit one that is on main. |
-| `lib/` | Settings, sign-in, email |
+| `lib/` | Settings, sign-in, email, who has a place, the days of the calendar |
+
+People see "session" on every page. The code, the tables and the addresses say "schedule" for the same thing.
 
 ### Settings
 - The app reads settings only through `lib/env.ts`.

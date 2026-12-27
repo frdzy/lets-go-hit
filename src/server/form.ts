@@ -32,6 +32,8 @@ export const timeZone = z.string().transform((value) => {
 });
 /** The browser adds the time zone, see action-form.tsx. */
 export const time = z.iso.datetime().transform((value) => new Date(value));
+/** An empty field is null in the database. */
+export const optionalTime = z.union([z.literal("").transform(() => null), time]);
 
 /** The same answer for a record that does not exist and for one that is not yours. */
 export function found<T>(record: T | null | false): T {

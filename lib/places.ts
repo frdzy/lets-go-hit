@@ -100,3 +100,19 @@ export function statusText<T extends Player>(format: Format, players: T[], playe
   if (place >= 0) return `number ${place + 1} on the waitlist`;
   return { confirmed: "confirmed", invited: "invited", declined: "can’t make it" }[player.status];
 }
+
+export type CourtKind = "needed" | "booked" | "walkOn";
+const courtText: Record<CourtKind, string> = {
+  needed: "Needs a court",
+  booked: "Court booked",
+  walkOn: "Walk-on",
+};
+
+/** What the small court of a session shows, and the same in words. */
+export function markOf(court: CourtKind, format: Format, players: Player[]) {
+  const { playing, waiting } = arrange(format, players);
+  const size = places(format, players).format === "doubles" ? 4 : 2;
+  const words = [courtText[court], `${playing.length} of ${size} players`];
+  if (waiting.length) words.push(`${waiting.length} waiting`);
+  return { court, size, playing: playing.length, waiting: waiting.length, text: words.join(", ") };
+}

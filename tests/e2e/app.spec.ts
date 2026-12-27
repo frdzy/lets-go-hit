@@ -20,7 +20,7 @@ const readLink = (email: string) => readMail(email, /http\S+\/invites#\S+/);
 const sampleUser = async (page: Page, name: string) => {
   await page.goto("/login");
   await page.getByRole("button", { name, exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Schedules" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
 };
 
 const main = (page: Page) => page.getByRole("main");
@@ -72,16 +72,33 @@ test("a new person signs in with a code and gives a name", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "What is your name?" })).toBeVisible();
   await page.getByLabel("Name").fill("Nia");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("No schedules yet")).toBeVisible();
+  await expect(page.getByText("No sessions yet")).toBeVisible();
   await expect(page.getByRole("link", { name: "Nia" })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();
-  await page.goto("/reservations");
+  await page.goto("/schedules/new");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
-test("add a court and a reservation, change its schedule, then delete all", async ({ page }) => {
+/** The value of a date field on this day from now, in the time zone of the browser. */
+const fieldValue = (page: Page, days: number, time: string) =>
+  page.evaluate(
+    ([days, time]) => {
+      const at = new Date();
+      at.setDate(at.getDate() + days);
+      const pad = (value: number) => String(value).padStart(2, "0");
+      return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${time}`;
+    },
+    [days, time] as const,
+  );
+
+const fits = async (page: Page) =>
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+
+test("add a court and a session with a booking, change both, then delete all", async ({ page }) => {
   const court = unique("Court");
   await sampleUser(page, "Empty");
 
@@ -92,59 +109,122 @@ test("add a court and a reservation, change its schedule, then delete all", asyn
   await page.getByRole("button", { name: "Save" }).click();
   await expect(main(page).getByRole("link", { name: court })).toBeVisible();
 
-  await page.getByRole("link", { name: "Reservations" }).click();
-  await page.getByRole("link", { name: "New reservation" }).click();
+  const tabs = page.getByRole("navigation");
+  await tabs.getByRole("link", { name: "Calendar" }).click();
+  await page.getByRole("link", { name: "New session" }).first().click();
   await page.getByLabel("Begin").fill("2035-03-04T18:30");
-  await page.getByLabel("End").fill("2035-03-04T20:00");
-  await page.getByLabel("Court").selectOption(court);
+  await page.getByRole("button", { name: "Booked" }).click();
+  await expect(page.getByLabel("Booked from")).toHaveValue("2035-03-04T18:30");
+  await page.getByLabel("Which court").selectOption(court);
+  await page.getByLabel("Booked until").fill("2035-03-04T18:00");
   await page.getByRole("button", { name: "Save" }).click();
-  const reservation = main(page).getByRole("listitem").filter({ hasText: court });
-  await expect(reservation).toContainText("Mar 4, 2035");
-  await expect(reservation).toContainText("6:30");
+  await expect(page.getByRole("alert")).toContainText("The court must be booked until after it begins.");
+  await expect(page.getByLabel("Begin")).toHaveValue("2035-03-04T18:30");
+  await page.getByLabel("Booked until").fill("2035-03-04T20:00");
+  await page.getByRole("button", { name: "Save" }).click();
 
-  await page.getByRole("link", { name: "Schedules" }).click();
-  const schedule = main(page).getByRole("listitem").filter({ hasText: court });
-  await expect(schedule).toContainText("Empty");
-  await schedule.getByRole("link").click();
+  // The page of the new session, where the other players come in
   await expect(page.getByText("Empty (you): confirmed")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Schedules" })).toHaveAttribute("aria-current", "page");
+  await expect(main(page)).toContainText(`${court} until 8:00`);
+  await expect(tabs.getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+
+  // A new time for the session does not move the booking, so the page shows both
   await page.getByRole("link", { name: "Edit" }).click();
   await expect(page.getByLabel("Begin")).toHaveValue("2035-03-04T18:30");
-  await page.getByLabel("Begin").fill("2035-03-05T07:15");
+  await expect(page.getByLabel("Booked until")).toHaveValue("2035-03-04T20:00");
+  await page.getByLabel("Begin").fill("2035-03-04T19:00");
+  await page.getByLabel("End (optional)").fill("2035-03-04T21:00");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(schedule).toContainText("Mar 5, 2035");
-  await expect(schedule).toContainText("7:15");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("7:00");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("9:00");
+  await expect(main(page)).toContainText(`${court}, booked for`);
+
+  await tabs.getByRole("link", { name: "Calendar" }).click();
+  const session = main(page).getByRole("listitem").filter({ hasText: court });
+  await expect(session).toContainText("Mar 4, 2035");
+  await expect(session.getByRole("img", { name: "Court booked, 1 of 2 players" })).toBeVisible();
 
   page.on("dialog", (dialog) => dialog.accept());
-  await schedule.getByRole("link").click();
+  await session.getByRole("link").first().click();
   await page.getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByRole("heading", { name: "Schedules" })).toBeVisible();
-  await expect(schedule).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+  await expect(session).toBeHidden();
 
-  await page.getByRole("link", { name: "Reservations" }).click();
-  await reservation.getByRole("link").click();
-  await page.getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByRole("heading", { name: "Reservations" })).toBeVisible();
-  await expect(reservation).toBeHidden();
-
-  await page.getByRole("link", { name: "Courts" }).click();
+  await tabs.getByRole("link", { name: "Courts" }).click();
   await main(page).getByRole("link", { name: court }).click();
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("heading", { name: "Courts" })).toBeVisible();
   await expect(main(page).getByRole("link", { name: court })).toBeHidden();
 });
 
-test("a schedule without a reservation", async ({ page }) => {
+test("a day in the weeks leads to a new session, then to that session in the list", async ({ page }) => {
   await sampleUser(page, "Empty");
-  await page.getByRole("link", { name: "New schedule" }).click();
-  await page.getByLabel("Begin").fill("2036-06-07T09:00");
+  const weeks = page.getByRole("table", { name: "The next three weeks" });
+  await expect(weeks.getByRole("cell")).toHaveCount(21);
+  await expect(weeks.locator('[aria-current="date"]')).toHaveCount(1);
+
+  // Both days are always in the three weeks. Each screen size has its own.
+  const begin = await fieldValue(page, test.info().project.name === "phone" ? 5 : 6, "18:00");
+  await weeks.locator(`a[href$="day=${begin.slice(0, 10)}"]`).click();
+  await expect(page.getByLabel("Begin")).toHaveValue(begin);
+  await page.getByLabel("Game").selectOption("Singles");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(main(page).getByRole("listitem").filter({ hasText: "Jun 7, 2036" }).first()).toBeVisible();
+  await expect(page.getByText("Empty (you): confirmed")).toBeVisible();
+
+  // A second one on the same day, later, as a walk-on
+  await page.getByRole("link", { name: "Calendar" }).click();
+  await page.getByRole("link", { name: "New session", exact: true }).click();
+  await page.getByLabel("Begin").fill(begin.replace("18:00", "20:00"));
+  await page.getByLabel("Game").selectOption("Doubles");
+  await page.getByRole("button", { name: "Walk-on" }).click();
+  await page.getByLabel("Which court").selectOption("Golden Gate Park");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(main(page)).toContainText("Walk-on at Golden Gate Park");
+
+  const date = new Date(begin).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  await page.getByRole("link", { name: "Calendar" }).click();
+  const both = weeks.getByRole("link", {
+    name: `${date.split(",")[0]}: Needs a court, 1 of 2 players; Walk-on, 1 of 4 players`,
+  });
+  await expect(both).toBeVisible();
+  const list = main(page).getByRole("listitem").filter({ hasText: date });
+  await expect(list).toHaveCount(2);
+  await both.click();
+  await expect(page).toHaveURL(/#[0-9a-f-]{36}$/);
+  await expect(both).toHaveAttribute("aria-current", "page");
+  await fits(page);
+
+  // Only the first one needs a court
+  await list.getByRole("link", { name: "Add court" }).click();
+  await expect(page.getByRole("heading", { name: "Edit session" })).toBeVisible();
+  await page.getByRole("button", { name: "Booked" }).click();
+  await page.getByLabel("Which court").selectOption("Made-up Tennis Club");
+  await page.getByLabel("Booked until").fill(begin.replace("18:00", "19:30"));
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(main(page)).toContainText("Made-up Tennis Club until 7:30");
+  await page.getByRole("link", { name: "Calendar" }).click();
+  await expect(list.first()).toContainText("Made-up Tennis Club until 7:30");
+  await expect(list.getByRole("link", { name: "Add court" })).toBeHidden();
 });
 
-test("a player sees a schedule and confirms, but cannot change it", async ({ page }) => {
+test("the calendar shows each kind of court, and who waits", async ({ page }) => {
+  await sampleUser(page, "Olive");
+  const list = main(page).getByRole("listitem");
+  await expect(list.getByRole("img", { name: "Needs a court, 1 of 2 players", exact: true })).toBeVisible();
+  await expect(list.getByRole("img", { name: "Walk-on, 3 of 4 players" })).toBeVisible();
+  await expect(list.getByRole("img", { name: "Court booked, 4 of 4 players, 2 waiting" })).toBeVisible();
+  await fits(page);
+});
+
+test("a player sees a session and confirms, but cannot change it", async ({ page }) => {
   await sampleUser(page, "Gus");
-  await main(page).getByRole("listitem").getByRole("link").first().click();
+  const asked = main(page).getByRole("listitem").filter({ hasText: "Olive" }).first();
+  await expect(asked).toContainText("Golden Gate Park");
+  await asked.getByRole("link").first().click();
   await expect(page.getByText("Olive: confirmed")).toBeVisible();
   await expect(page.getByRole("link", { name: "Edit" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Delete" })).toBeHidden();
@@ -173,23 +253,17 @@ test("a player sees a schedule and confirms, but cannot change it", async ({ pag
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
 
-/** A new schedule of Empty, open on the page. Each test takes a day of its own, so it finds the right one. */
-async function newSchedule(page: Page, game: string) {
+/** A new session of Empty, open on the page, on a day far from the three weeks. */
+async function newSession(page: Page, game: string) {
   const day = String(1 + Math.floor(Math.random() * 28)).padStart(2, "0");
   const month = String(1 + Math.floor(Math.random() * 12)).padStart(2, "0");
   const year = 2040 + Math.floor(Math.random() * 50);
   const begin = `${year}-${month}-${day}T18:00`;
   await sampleUser(page, "Empty");
-  await page.getByRole("link", { name: "New schedule" }).click();
+  await page.getByRole("link", { name: "New session", exact: true }).click();
   await page.getByLabel("Begin").fill(begin);
   await page.getByLabel("Game").selectOption(game);
   await page.getByRole("button", { name: "Save" }).click();
-  const date = new Date(begin).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-  await main(page).getByRole("listitem").filter({ hasText: date }).first().getByRole("link").click();
   await expect(page.getByRole("heading", { name: "Players" })).toBeVisible();
 }
 
@@ -203,7 +277,7 @@ async function inviteFriend(page: Page, name: string, email: string) {
 
 test("a friend answers an invite without an account", async ({ page, browser }) => {
   const email = `${unique("lee")}@example.com`;
-  await newSchedule(page, "Doubles");
+  await newSession(page, "Doubles");
   const court = page.getByRole("region", { name: "Doubles" }).getByRole("listitem");
   await expect(court).toHaveText(["Empty", "TBD", "TBD", "TBD"]);
 
@@ -235,9 +309,8 @@ test("a friend answers an invite without an account", async ({ page, browser }) 
   await friend.getByRole("button", { name: "I’m in" }).click();
   await expect(friend.getByText("You’re in")).toBeVisible();
   await expect(places).toHaveText(["Empty", "Alice", "Lee", "TBD"]);
-  await expect(friend.getByRole("link", { name: "Sign in to see your schedules" })).toBeVisible();
-  const overflow = await friend.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  await expect(friend.getByRole("link", { name: "Sign in to see your calendar" })).toBeVisible();
+  await fits(friend);
 
   await friend.reload();
   await friend.getByRole("button", { name: "Can’t make it" }).click();
@@ -249,7 +322,7 @@ test("a friend answers an invite without an account", async ({ page, browser }) 
 test("the next one waits when it is full, and moves up when someone leaves", async ({ page, browser }) => {
   const email = `${unique("lee")}@example.com`;
   page.on("dialog", (dialog) => dialog.accept());
-  await newSchedule(page, "Singles");
+  await newSession(page, "Singles");
   await page.getByRole("button", { name: "Add confirmed name" }).click();
   await page.getByLabel("Name").fill("Ana");
   await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -289,12 +362,14 @@ test("the next one waits when it is full, and moves up when someone leaves", asy
 });
 
 test("someone with an account has the invite in their list", async ({ page, browser }) => {
-  await newSchedule(page, "Singles or doubles");
+  await newSession(page, "Singles or doubles");
   await inviteFriend(page, "G", "gus@example.com");
   const address = page.url();
   const friend = await (await browser.newContext()).newPage();
   await sampleUser(friend, "Gus");
   await friend.goto(address);
+  // First, so that a failure shows which page opened in its place.
+  await expect(friend.getByRole("heading", { level: 1 })).toContainText("6:00");
   await expect(friend.getByRole("button", { name: "Invite a friend" })).toBeHidden();
   await expect(friend.getByText("gus@example.com")).toBeHidden();
   await expect(friend.getByRole("region", { name: "Singles or doubles" }).getByRole("listitem")).toHaveText([
@@ -327,14 +402,14 @@ test("each click shows something before the server answers", async ({ page }) =>
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByLabel("Name").fill("Slow");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("No schedules yet")).toBeVisible();
+  await expect(page.getByText("No sessions yet")).toBeVisible();
 
   // Another page
   const tabs = page.getByRole("navigation");
   letGo = await hold(page, "GET");
   await tabs.getByRole("link", { name: "Courts" }).click();
   await expect(tabs.getByRole("link", { name: "Courts" })).toHaveAttribute("aria-current", "page");
-  await expect(tabs.getByRole("link", { name: "Schedules" })).not.toHaveAttribute("aria-current");
+  await expect(tabs.getByRole("link", { name: "Calendar" })).not.toHaveAttribute("aria-current");
   await expect(page.getByRole("heading", { name: "Courts" })).toBeVisible();
   await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
   await letGo("go");
@@ -377,24 +452,30 @@ test("each click shows something before the server answers", async ({ page }) =>
   });
 });
 
-test("past schedules and long lists fit the screen", async ({ page }) => {
+test("past sessions and long lists fit the screen", async ({ page }) => {
   await sampleUser(page, "Olive");
   await page.getByRole("link", { name: "Past" }).click();
   await expect(page.getByRole("link", { name: "Past" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Upcoming" })).not.toHaveAttribute("aria-current");
+  await expect(main(page).getByRole("listitem")).toHaveCount(1);
   await expect(main(page).getByRole("listitem")).toContainText("Made-up Tennis Club");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();
 
   await sampleUser(page, "Large");
   await expect(main(page).getByRole("listitem")).toHaveCount(50);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  await fits(page);
 });
 
 test("the old addresses still lead somewhere", async ({ page, request }) => {
   await page.goto("/signup");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   expect(await (await request.get("/healthz")).text()).toBe("ok");
+  await sampleUser(page, "Empty");
+  for (const old of ["/reservations", "/reservations/new", "/reservations/some-id/edit"]) {
+    await page.goto(old);
+    await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+    await expect(page).toHaveURL("/");
+  }
   expect((await request.post("/api/auth/sign-up/email", { data: {} })).status()).toBe(404);
 });

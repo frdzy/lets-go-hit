@@ -64,7 +64,10 @@ test("a new address makes an account without a name", () =>
 test("a new account finds the schedules that its address was invited to", () =>
   withTestDb(async (db) => {
     const [olive] = await db.insert(users).values({ email: "olive@example.com", name: "Olive" }).returning();
-    await queries.addSchedule(db, olive!.id, { beginTimestamp: new Date("2100-01-01"), reservationId: null });
+    await queries.addSchedule(db, olive!.id, {
+      beginTimestamp: new Date("2100-01-01"),
+      court: { kind: "needed" },
+    });
     const [schedule] = await queries.listSchedules(db, olive!.id, "myUpcoming");
     for (const name of ["new", "other"])
       await queries.invite(db, olive!.id, schedule!.id, {

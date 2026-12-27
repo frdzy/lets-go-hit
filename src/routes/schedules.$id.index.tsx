@@ -1,56 +1,51 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { answersFor } from "../../lib/places.ts";
-import { ActionForm } from "../components/action-form.tsx";
+import { AnswerForm } from "../components/answer-form.tsx";
 import { useChanges } from "../components/changes.tsx";
+import { CourtLine } from "../components/court-line.tsx";
 import { Court } from "../components/court.tsx";
 import { DeleteButton } from "../components/delete-button.tsx";
 import { Players } from "../components/players.tsx";
 import { Time } from "../components/time.tsx";
-import { button, Details, Heading, link, nameOr, plainButton, SubmitButton } from "../components/ui.tsx";
-import { answerSchedule, deleteSchedule, getSchedule } from "../server/schedules.functions.ts";
+import { button, Details, Heading, link, nameOr } from "../components/ui.tsx";
+import { deleteSchedule, getSchedule } from "../server/schedules.functions.ts";
 
 export const Route = createFileRoute("/schedules/$id/")({
   loader: ({ params }) => getSchedule({ data: params.id }),
-  component: Schedule,
+  component: Session,
 });
 
-function Schedule() {
+function Session() {
   const { withMyAnswer } = useChanges();
-  const { id, reservation, format, players, mine, ...schedule } = withMyAnswer(Route.useLoaderData());
-  // The creator deletes the schedule in place of saying no.
+  const { id, court, format, players, mine, beginTimestamp, endTimestamp, createdBy } = withMyAnswer(
+    Route.useLoaderData(),
+  );
+  // The creator deletes the session in place of saying no.
   const answers = answersFor(format, players).filter(({ answer }) => !mine || answer === "confirmed");
+  const courtLine = <CourtLine court={court} begin={beginTimestamp} />;
   return (
     <>
-      <Heading title={<Time at={schedule.beginTimestamp} />} />
+      <Heading title={<Time at={beginTimestamp} until={endTimestamp} />} />
       <Court format={format} players={players} />
       {answers.length > 0 && (
         <div className="mb-8 flex flex-wrap gap-2">
-          {answers.map(({ answer, label }) => (
-            <ActionForm
-              key={answer}
-              action={answerSchedule}
-              instant={{ kind: answer, id }}
-              problem="Could not save your answer. Try again."
-            >
-              <input type="hidden" name="id" value={id} />
-              <input type="hidden" name="answer" value={answer} />
-              <SubmitButton className={answer === "confirmed" ? button : plainButton}>{label}</SubmitButton>
-            </ActionForm>
-          ))}
+          <AnswerForm id={id} answers={answers} />
         </div>
       )}
       <Players scheduleId={id} format={format} players={players} mine={mine} />
       <Details
         rows={[
           [
-            "Reservation",
-            reservation && (
-              <Link to="/reservations/$id" params={{ id: reservation.id }} className={link}>
-                {reservation.court}, <Time at={reservation.beginTimestamp} />
+            "Court",
+            court.kind === "needed" ? (
+              courtLine
+            ) : (
+              <Link to="/court-locations/$id" params={{ id: court.id }} className={link}>
+                {courtLine}
               </Link>
             ),
           ],
-          ["Created by", nameOr(schedule.createdBy)],
+          ["Created by", nameOr(createdBy)],
         ]}
       />
       {mine && (
@@ -58,7 +53,7 @@ function Schedule() {
           <Link to="/schedules/$id/edit" params={{ id }} className={button}>
             Edit
           </Link>
-          <DeleteButton id={id} name="this schedule" list="/" action={deleteSchedule} />
+          <DeleteButton id={id} name="this session" list="/" action={deleteSchedule} />
         </div>
       )}
     </>

@@ -53,11 +53,11 @@ Each push to a branch builds a preview, and Cloudflare puts its link on the pull
 
 A preview sends real emails to any address, but Cloudflare Access lets only Fred open the links in them. So invite a second address of your own. Gmail delivers mail for `you+test@gmail.com` to `you@gmail.com`, and the app sees another person.
 
-1. Open the preview, sign in, and create a schedule for singles.
+1. Open the preview, sign in, and create a session for singles.
 2. Tap "Add confirmed name" and add anyone, so that the court is full.
 3. Tap "Invite a friend" and use your address with `+test` before the `@`.
 4. Open the link in the email with the same browser. In another one, the sign-in of Access can drop the part after `#`, and the link then seems not to work. Tap "Join the waitlist".
-5. On the schedule, remove the name from step 2. The email about your new place arrives.
+5. On the session, remove the name from step 2. The email about your new place arrives.
 
 To see what was sent, open the preview's logs in Cloudflare, under Workers & Pages > lets-go-hit > Previews > the branch > Observability. Search for `invite.sent`, `invite.failed`, `moved_up.sent` or `moved_up.failed`. The logs hold no addresses. Resend shows if an email arrived.
 
@@ -66,6 +66,5 @@ To see what was sent, open the preview's logs in Cloudflare, under Workers & Pag
 - [ ] Remove what is left of the RedwoodJS app in the database: the old columns in `"User"` and `"Confirmation"` and the tables `"UserCredential"` and `"RedwoodInvitation"`.
 - [ ] Put Hyperdrive between the Worker and Postgres. It keeps connections open, so a request does not wait for a new one. Create it with the direct address, and use its binding in `db/client.ts` in place of `DATABASE_URL`.
 - [ ] Limit the key of the Cloudflare build to one Worker, once Workers Builds takes such a key. Today the key can change every Worker in the account, with the live app, and code in any branch of this repository can use it. Only a separate Cloudflare account would prevent that, and it is too much work for what it protects now. So we accept this risk: only collaborators can push, and there are no real users yet. Decide again when either changes.
-- [ ] Tell the players when a schedule moves or is deleted. Today they see it only when they look.
+- [ ] Tell the players when a session moves or is deleted. Today they see it only when they look.
 - [ ] Invite by phone. The button only shows "coming soon". To count who wants it, look for `invite.phone_wanted` in the logs.
-- [ ] "Attach" feature to search for a reservation

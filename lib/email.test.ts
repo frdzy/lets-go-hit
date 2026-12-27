@@ -5,7 +5,7 @@ const details: InviteDetails = {
   createdBy: "Fred",
   beginTimestamp: new Date("2026-12-29T23:00:00Z"),
   format: "doubles",
-  reservation: { court: "Riverside Club" },
+  court: { kind: "booked", name: "Riverside Club" },
   players: [
     { name: "Fred", status: "confirmed", me: false },
     { name: "Alice", status: "confirmed", me: false },
@@ -33,9 +33,18 @@ If you don't know Fred, ignore this email.`,
 });
 
 test("singles or doubles is tennis, and a missing court leaves no line", () => {
-  const { subject, text } = inviteEmail({ ...details, format: "either", reservation: null }, "UTC", link);
+  const { subject, text } = inviteEmail(
+    { ...details, format: "either", court: { kind: "needed" } },
+    "UTC",
+    link,
+  );
   expect(subject).toBe("Fred invited you to play tennis");
   expect(text).toContain("Tue, Dec 29, 11:00 PM UTC\nSingles or doubles: Fred, Alice, maybe you?\n\n");
+});
+
+test("a walk-on says so, because the court may be taken", () => {
+  const court = { kind: "walkOn", name: "City Park" } as const;
+  expect(inviteEmail({ ...details, court }, "UTC", link).text).toContain("\nWalk-on at City Park\n");
 });
 
 test("nothing that a person typed can put another link in the email", () => {
@@ -43,7 +52,7 @@ test("nothing that a person typed can put another link in the email", () => {
     {
       ...details,
       createdBy: "Win at spam.example",
-      reservation: { court: "https://spam.example" },
+      court: { kind: "walkOn", name: "https://spam.example" },
       players: details.players.map((player) => ({ ...player, name: "www.spam.example" })),
     },
     "UTC",
