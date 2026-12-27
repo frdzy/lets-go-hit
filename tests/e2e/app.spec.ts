@@ -1,8 +1,25 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 /** Both screen sizes run at once on one database, so each test makes its own people and records. */
 const unique = (word: string) =>
   `${word}-${test.info().project.name}-${Math.random().toString(36).slice(2, 8)}`;
+
+/**
+ * Gives a browser an internet address of its own, as Cloudflare does for each visitor. Without it,
+ * all tests look like one visitor, who can ask for only five sign-in codes a minute.
+ */
+const ownAddress = (context: BrowserContext) => {
+  const part = () => Math.floor(Math.random() * 256);
+  return context.setExtraHTTPHeaders({ "cf-connecting-ip": `198.18.${part()}.${part()}` });
+};
+test.beforeEach(({ context }) => ownAddress(context));
+
+/** Another person, with a browser of their own. */
+async function anotherPerson(browser: Browser) {
+  const context = await browser.newContext();
+  await ownAddress(context);
+  return context.newPage();
+}
 
 /** What the last email to this address holds, once it has come. */
 async function readMail(email: string, what: RegExp) {
@@ -319,7 +336,7 @@ test("a friend answers an invite without an account", async ({ page, browser }) 
   await expect(page.getByText("email not sent")).toBeHidden();
   await expect(court).toHaveText(["Empty", "Alice", "Lee?", "TBD"]);
 
-  const friend = await (await browser.newContext()).newPage();
+  const friend = await anotherPerson(browser);
   await friend.goto(await readLink(email));
   await expect(friend.getByRole("heading", { name: "Empty invited you to play doubles" })).toBeVisible();
   const places = friend.getByRole("region", { name: "Doubles" }).getByRole("listitem");
@@ -348,7 +365,7 @@ test("the next one waits when it is full, and moves up when someone leaves", asy
   await expect(page.getByText("Ana: confirmed")).toBeVisible();
   await inviteFriend(page, "Lee", email);
 
-  const friend = await (await browser.newContext()).newPage();
+  const friend = await anotherPerson(browser);
   const link = await readLink(email);
   await friend.goto(link);
   await friend.getByRole("button", { name: "Join the waitlist" }).click();
@@ -384,7 +401,7 @@ test("someone with an account has the invite in their list", async ({ page, brow
   await newSession(page, "Singles or doubles");
   await inviteFriend(page, "G", "gus@example.com");
   const address = page.url();
-  const friend = await (await browser.newContext()).newPage();
+  const friend = await anotherPerson(browser);
   await sampleUser(friend, "Gus");
   await friend.goto(address);
   // First, so that a failure shows which page opened in its place.
@@ -419,7 +436,7 @@ test("a group joins with one link: someone new, then someone with an account", a
   await expect(page.getByRole("button", { name: "Invite a group" })).toBeHidden();
   await fits(page);
 
-  const friend = await (await browser.newContext()).newPage();
+  const friend = await anotherPerson(browser);
   await friend.goto(link);
   await expect(friend).toHaveTitle("You’re invited to play tennis");
   await expect(friend.getByRole("heading", { name: "Empty is looking for players" })).toBeVisible();
@@ -445,7 +462,7 @@ test("a group joins with one link: someone new, then someone with an account", a
   await expect(friend.getByText("Nia (you): confirmed")).toBeVisible();
 
   // Someone who is signed in needs one press. It is full, so they wait.
-  const gus = await (await browser.newContext()).newPage();
+  const gus = await anotherPerson(browser);
   await sampleUser(gus, "Gus");
   await gus.goto(link);
   await gus.getByRole("button", { name: "Join the waitlist" }).click();
@@ -459,7 +476,7 @@ test("a group joins with one link: someone new, then someone with an account", a
   await expect(page.getByLabel("Link")).toHaveValue(/\/join#[\w-]{22}$/);
   const second = await page.getByLabel("Link").inputValue();
   expect(second).not.toBe(link);
-  const visitor = await (await browser.newContext()).newPage();
+  const visitor = await anotherPerson(browser);
   for (const each of [link, second]) {
     await visitor.goto("/healthz");
     await visitor.goto(each);
@@ -490,7 +507,7 @@ test("someone who was added by name takes that place with the link", async ({ pa
   await expect(page.getByText("Gus: confirmed")).toBeVisible();
   const link = await groupLink(page);
 
-  const friend = await (await browser.newContext()).newPage();
+  const friend = await anotherPerson(browser);
   await sampleUser(friend, "Gus");
   await friend.goto(link);
   await friend.getByRole("button", { name: "I’m in" }).click();
