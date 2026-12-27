@@ -75,7 +75,7 @@ test("sample data belongs to the person who opens the preview, and is added once
   await addSampleData(url, "Me@Example.com");
   const mine = `select count(*)::int as count from "Schedule" s join "User" u on u.id = s."createdByUserId"
     where u.email = 'me@example.com'`;
-  expect(await query(mine, name)).toEqual([{ count: 1 }]);
+  expect(await query(mine, name)).toEqual([{ count: 7 }]);
 
   await query(`delete from "Confirmation"`, name);
   await addSampleData(url, "me@example.com");

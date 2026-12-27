@@ -15,7 +15,7 @@ async function setUp(db: Db, format: "singles" | "doubles" | "either" = "either"
     .values(["Olive", "Gus", "Sam"].map((name) => ({ name, email: `${name.toLowerCase()}@example.com` })))
     .returning();
   const [olive, gus, sam] = people.map(({ id }) => id) as [string, string, string];
-  await queries.addSchedule(db, olive, { beginTimestamp: begin, reservationId: null, format });
+  await queries.addSchedule(db, olive, { beginTimestamp: begin, court: { kind: "needed" }, format });
   const [schedule] = await db.select().from(schedules);
   return { olive, gus, sam, schedule: schedule!.id };
 }
@@ -41,7 +41,8 @@ test("a guest answers with the link, and can change the answer", () =>
       beginTimestamp: begin,
       createdBy: "Olive",
       format: "either",
-      reservation: null,
+      endTimestamp: null,
+      court: { kind: "needed" },
       players: [
         { name: "Olive", status: "confirmed", me: false },
         { name: "Lee", status: "invited", me: true },
@@ -103,7 +104,7 @@ test("only the creator adds, invites and removes, and not themselves", () =>
     expect(await db.select().from(confirmations)).toEqual(before);
 
     // A player of another schedule is not one of this one.
-    await queries.addSchedule(db, gus, { beginTimestamp: begin, reservationId: null });
+    await queries.addSchedule(db, gus, { beginTimestamp: begin, court: { kind: "needed" } });
     const other = (await queries.listSchedules(db, gus, "myUpcoming")).find(({ mine }) => mine)!;
     expect(await queries.removePlayer(db, gus, other.id, invited.id)).toBe(false);
     expect(await queries.inviteAgain(db, gus, other.id, invited.id, timeZone)).toBeNull();
@@ -193,7 +194,7 @@ test("the emails of one person are limited to a number for each day", () =>
       await inviteOne(db, olive, schedule, person(`p${i}`));
     expect(await queries.invite(db, olive, schedule, lee)).toEqual({ refused: "limit" });
 
-    await queries.addSchedule(db, gus, { beginTimestamp: begin, reservationId: null });
+    await queries.addSchedule(db, gus, { beginTimestamp: begin, court: { kind: "needed" } });
     const [other] = await queries.listSchedules(db, gus, "myUpcoming");
     await inviteOne(db, gus, other!.id);
 
@@ -256,7 +257,7 @@ test("whoever moves up is noted once, whatever made the place", () =>
     const { movedUp } = await noting((tx) =>
       queries.updateSchedule(tx, olive, schedule, {
         beginTimestamp: begin,
-        reservationId: null,
+        court: { kind: "needed" },
         format: "doubles",
       }),
     );

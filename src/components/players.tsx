@@ -9,12 +9,12 @@ import {
 } from "../server/players.functions.ts";
 import { ActionForm } from "./action-form.tsx";
 import { TimeZoneField } from "./time.tsx";
-import { button, List, nameOr, plainButton, SubmitButton, TextField } from "./ui.tsx";
+import { button, Choices, List, nameOr, plainButton, SubmitButton, TextField } from "./ui.tsx";
 
 type Listed = Player & { id: string; invitation: { email: string; sent: boolean } | null };
 type Props = { scheduleId: string; format: Format; players: Listed[]; mine: boolean };
 
-/** Everyone on a schedule. Its creator can add and remove players here. */
+/** Everyone in a session. Its creator can add and remove players here. */
 export const Players = ({ scheduleId, format, players, mine }: Props) => (
   <section className="mb-8">
     <h2 className="mb-2 font-medium">Players</h2>
@@ -103,16 +103,14 @@ const CancelButton = ({ close }: { close: () => void }) => (
   </button>
 );
 
-const choice = `${plainButton} flex-1 aria-pressed:bg-green-800/15 aria-pressed:text-green-900 dark:aria-pressed:bg-green-300/20 dark:aria-pressed:text-green-200`;
-
 function InviteForm({ scheduleId, close }: { scheduleId: string; close: () => void }) {
   const [by, setBy] = useState<"email" | "phone">("email");
   const counted = useRef(false);
 
   /** There are no phone invites yet. The server only counts who wants them. */
-  function choosePhone() {
-    setBy("phone");
-    if (counted.current) return;
+  function choose(next: "email" | "phone") {
+    setBy(next);
+    if (next === "email" || counted.current) return;
     counted.current = true;
     wantPhoneInvite({ data: { scheduleId } }).catch(() => {});
   }
@@ -127,14 +125,15 @@ function InviteForm({ scheduleId, close }: { scheduleId: string; close: () => vo
       <input type="hidden" name="scheduleId" value={scheduleId} />
       <TimeZoneField />
       <TextField label="Friend’s name" name="name" maxLength={60} required autoFocus />
-      <div role="group" aria-label="Invite by" className="flex gap-2">
-        <button type="button" aria-pressed={by === "email"} className={choice} onClick={() => setBy("email")}>
-          Email
-        </button>
-        <button type="button" aria-pressed={by === "phone"} className={choice} onClick={choosePhone}>
-          Phone
-        </button>
-      </div>
+      <Choices
+        label="Invite by"
+        value={by}
+        options={[
+          ["email", "Email"],
+          ["phone", "Phone"],
+        ]}
+        onChoose={choose}
+      />
       {by === "email" ? (
         <TextField label="Friend’s email" name="email" type="email" maxLength={254} required />
       ) : (

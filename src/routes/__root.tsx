@@ -28,8 +28,8 @@ export const Route = createRootRoute({
 
 function Root() {
   const me = Route.useLoaderData();
-  // The list of schedules is the start page, so the address of one schedule does not begin with it.
-  const inSchedules = useLocation({ select: ({ pathname }) => pathname.startsWith("/schedules/") });
+  // The calendar is the start page, so the address of one session does not begin with it.
+  const inCalendar = useLocation({ select: ({ pathname }) => pathname.startsWith("/schedules/") });
   return (
     <html lang="en">
       <head>
@@ -62,13 +62,10 @@ function Root() {
                 <Link
                   to="/"
                   activeOptions={{ exact: true, includeSearch: false }}
-                  aria-current={inSchedules ? "page" : undefined}
+                  aria-current={inCalendar ? "page" : undefined}
                   className={tab}
                 >
-                  Schedules
-                </Link>
-                <Link to="/reservations" className={tab}>
-                  Reservations
+                  Calendar
                 </Link>
                 <Link to="/court-locations" className={tab}>
                   Courts

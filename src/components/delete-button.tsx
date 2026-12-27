@@ -4,7 +4,7 @@ import { plainButton, SubmitButton } from "./ui.tsx";
 
 type Props = {
   id: string;
-  /** What the messages call it, such as "this schedule". */
+  /** What the messages call it, such as "this session". */
   name: string;
   /** The list that it is in. It opens at once, without the deleted record. */
   list: NonNullable<ComponentProps<typeof ActionForm>["instant"]>["to"];

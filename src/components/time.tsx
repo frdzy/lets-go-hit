@@ -10,7 +10,7 @@ const format = new Intl.DateTimeFormat(undefined, {
 });
 
 /** Times in the person's own time zone. The server does not know it, so it leaves them out. */
-export function Time({ at, until }: { at: Date; until?: Date }) {
+export function Time({ at, until }: { at: Date; until?: Date | null }) {
   const hydrated = useHydrated();
   return (
     <time dateTime={at.toISOString()}>

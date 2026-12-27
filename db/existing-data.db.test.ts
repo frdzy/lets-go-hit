@@ -50,11 +50,20 @@ beforeAll(async () => {
     insert into "UserCredential" (id, "userId", "publicKey", counter) values ('key', 'u-olive', 'x', 1);
     insert into "CourtLocation" (id, name, "addedById") values ('court', 'Made-up Park', 'u-olive');
     insert into "Reservation" values
-      ('reservation', '2030-01-01T10:00:00', '2030-01-01T11:00:00', 'court', 'u-olive');
-    insert into "Schedule" values ('schedule', '2030-01-01T10:00:00', 'reservation', 'u-olive');
+      ('reservation', '2030-01-01T10:00:00', '2030-01-01T11:00:00', 'court', 'u-olive'),
+      ('alone', '2030-02-01T10:00:00', '2030-02-01T11:00:00', 'court', 'u-gus'),
+      ('shared', '2030-03-01T10:00:00', '2030-03-01T11:00:00', 'court', 'u-olive');
+    insert into "Schedule" values
+      ('schedule', '2030-01-01T10:00:00', 'reservation', 'u-olive'),
+      ('no-court', '2030-01-05T10:00:00', null, 'u-olive'),
+      ('early', '2030-03-01T09:00:00', 'shared', 'u-olive'),
+      ('late', '2030-03-01T11:00:00', 'shared', 'u-olive');
     insert into "Confirmation" values
       ('c-1', 'u-olive', 'confirmed', 'schedule'),
       ('c-2', 'u-gus', null, 'schedule'),
+      ('c-3', 'u-olive', 'confirmed', 'no-court'),
+      ('c-4', 'u-olive', 'confirmed', 'early'),
+      ('c-5', 'u-olive', 'confirmed', 'late'),
       ('c-broken', 'u-gone', 'confirmed', 'schedule');
   `);
   await migrate(drizzle(client), { migrationsFolder: join(import.meta.dirname, "../drizzle") });
@@ -75,13 +84,40 @@ test("people keep their schedules, reservations and courts", async () => {
     // Nobody was asked if it is singles or doubles.
     format: "either",
     mine: true,
-    reservation: { id: "reservation", court: "Made-up Park" },
+    endTimestamp: null,
+    court: {
+      kind: "booked",
+      name: "Made-up Park",
+      beginTimestamp: new Date("2030-01-01T10:00:00Z"),
+      endTimestamp: new Date("2030-01-01T11:00:00Z"),
+    },
     players: [
       { id: "c-1", name: "Olive", me: true, status: "confirmed", invitation: null },
       { id: "c-2", name: "", me: false, status: "invited", invitation: null },
     ],
   });
   expect(await queries.listCourts(db, "u-olive")).toMatchObject([{ id: "court", mine: true }]);
+});
+
+test("the calendar has each reservation once for each schedule, and no time moved", async () => {
+  const db = drizzle(client);
+  const seen = async (user: string) =>
+    (await queries.listSchedules(db, user, "myUpcoming")).map(({ beginTimestamp, court, players }) => [
+      beginTimestamp.toISOString().slice(0, 16),
+      court.kind === "booked" ? court.beginTimestamp.toISOString().slice(0, 16) : court.kind,
+      players.length,
+    ]);
+  expect(await seen("u-olive")).toEqual([
+    ["2030-01-01T10:00", "2030-01-01T10:00", 2],
+    ["2030-01-05T10:00", "needed", 1],
+    ["2030-03-01T09:00", "2030-03-01T10:00", 1],
+    ["2030-03-01T11:00", "2030-03-01T10:00", 1],
+  ]);
+  // Gus booked a court without a schedule, and is now its first player.
+  expect(await seen("u-gus")).toEqual([
+    ["2030-01-01T10:00", "2030-01-01T10:00", 2],
+    ["2030-02-01T10:00", "2030-02-01T10:00", 1],
+  ]);
 });
 
 test("email addresses get small letters, unless two accounts would get the same one", async () => {

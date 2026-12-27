@@ -49,7 +49,7 @@ export function ActionForm({
    * Shows this change at once and opens the page `to`, before the server answers.
    * Only for a change that is safe to take back, so never for something that the person typed.
    */
-  instant?: Change & { to?: "/" | "/reservations" | "/court-locations" };
+  instant?: Change & { to?: "/" | "/court-locations" };
   /** Loads the whole page after it, so nothing of the person before stays in the browser. */
   reload?: boolean;
   /** Runs when the server has done it and the page shows it, for example to close the form. */

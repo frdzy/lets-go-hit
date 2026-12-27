@@ -2,7 +2,6 @@ import {
   and,
   arrayContains,
   asc,
-  desc,
   eq,
   exists,
   gt,
@@ -35,7 +34,7 @@ import {
  * - An account: only that person. Others see the name, never the email address.
  * - A court: everyone signed in sees it. Only the person who added it changes it.
  * - A schedule: its creator and its players see it. Only its creator changes it, and adds and removes players.
- * - A reservation: its owner sees and changes it. The people on a schedule that uses it see it too.
+ * - A reservation: the people on a schedule that uses it see it. Its owner changes it with the schedule.
  * - A confirmation: the people on its schedule see it. Only the player answers.
  * - An invitation: whoever has the link sees its schedule, without ids, and answers for that player.
  *   Only the creator of the schedule sees the email address.
@@ -56,16 +55,7 @@ const player = (db: Db, userId: string) =>
 const canSeeSchedule = (db: Db, userId: string) =>
   or(eq(schedules.createdByUserId, userId), player(db, userId));
 
-const canSeeReservation = (db: Db, userId: string) =>
-  or(
-    eq(reservations.byUserId, userId),
-    exists(
-      db
-        .select({ one: sql`1` })
-        .from(schedules)
-        .where(and(eq(schedules.reservationId, reservations.id), canSeeSchedule(db, userId))),
-    ),
-  );
+const day = 24 * 60 * 60 * 1000;
 
 const changed = (rows: unknown[]) => rows.length > 0;
 
@@ -109,12 +99,13 @@ export async function findCourt(db: Db, userId: string, id: string) {
   const [row] = await listAllCourts(db).where(eq(courtLocations.id, id));
   if (!row) return null;
   const { addedById, ...court } = row;
-  return { ...court, mine: addedById === userId, booked: await isBooked(db, id) };
+  return { ...court, mine: addedById === userId, used: await isUsed(db, id) };
 }
 
-/** A court that someone has booked must stay. */
-const isBooked = async (db: Db, courtId: string) =>
-  (await db.$count(reservations, eq(reservations.courtLocationId, courtId))) > 0;
+/** A court that someone has booked, or wants to walk on to, must stay. */
+const isUsed = async (db: Db, courtId: string) =>
+  (await db.$count(reservations, eq(reservations.courtLocationId, courtId))) > 0 ||
+  (await db.$count(schedules, eq(schedules.walkOnCourtId, courtId))) > 0;
 
 export async function addCourt(db: Db, userId: string, input: CourtInput) {
   await db.insert(courtLocations).values({ ...input, addedById: userId });
@@ -127,87 +118,25 @@ export const updateCourt = async (db: Db, userId: string, id: string, input: Cou
   changed(await db.update(courtLocations).set(input).where(ownCourt(userId, id)).returning());
 
 export async function deleteCourt(db: Db, userId: string, id: string) {
-  if (await isBooked(db, id)) return false;
+  if (await isUsed(db, id)) return false;
   return changed(await db.delete(courtLocations).where(ownCourt(userId, id)).returning());
 }
 
-/* Reservations */
-
-export type ReservationInput = { beginTimestamp: Date; endTimestamp: Date; courtLocationId: string };
-
-const allReservations = (db: Db) =>
-  db
-    .select({
-      id: reservations.id,
-      beginTimestamp: reservations.beginTimestamp,
-      endTimestamp: reservations.endTimestamp,
-      courtLocationId: reservations.courtLocationId,
-      court: courtLocations.name,
-      byUserId: reservations.byUserId,
-      byUser: users.name,
-    })
-    .from(reservations)
-    .innerJoin(courtLocations, eq(courtLocations.id, reservations.courtLocationId))
-    .innerJoin(users, eq(users.id, reservations.byUserId))
-    .$dynamic();
-
-const withMine =
-  (userId: string) =>
-  <T extends { byUserId: string }>({ byUserId, ...reservation }: T) => ({
-    ...reservation,
-    mine: byUserId === userId,
-  });
-
-export async function listReservations(db: Db, userId: string) {
-  const rows = await allReservations(db)
-    .where(eq(reservations.byUserId, userId))
-    .orderBy(desc(reservations.beginTimestamp));
-  return rows.map(withMine(userId));
-}
-
-export async function findReservation(db: Db, userId: string, id: string) {
-  const [row] = await allReservations(db).where(and(eq(reservations.id, id), canSeeReservation(db, userId)));
-  return row ? withMine(userId)(row) : null;
-}
-
-/** Own reservations that no schedule uses, for the schedule form. */
-export async function listOpenReservations(db: Db, userId: string) {
-  const rows = await allReservations(db)
-    .leftJoin(schedules, eq(schedules.reservationId, reservations.id))
-    .where(and(eq(reservations.byUserId, userId), isNull(schedules.id)))
-    .orderBy(desc(reservations.beginTimestamp));
-  return rows.map(withMine(userId));
-}
-
-/** A new reservation also gets a schedule, with the person who made it as its first player. */
-export const addReservation = (db: Db, userId: string, input: ReservationInput) =>
-  db.transaction(async (tx) => {
-    const [reservation] = await tx
-      .insert(reservations)
-      .values({ ...input, byUserId: userId })
-      .returning({ id: reservations.id });
-    await insertSchedule(tx, userId, {
-      beginTimestamp: input.beginTimestamp,
-      reservationId: reservation!.id,
-    });
-  });
-
-const ownReservation = (userId: string, id: string) =>
-  and(eq(reservations.id, id), eq(reservations.byUserId, userId));
-
-export const updateReservation = async (db: Db, userId: string, id: string, input: ReservationInput) =>
-  changed(await db.update(reservations).set(input).where(ownReservation(userId, id)).returning());
-
-/** Its schedule stays, without a reservation. */
-export const deleteReservation = async (db: Db, userId: string, id: string) =>
-  changed(await db.delete(reservations).where(ownReservation(userId, id)).returning());
-
 /* Schedules */
 
-export type ScheduleInput = { beginTimestamp: Date; reservationId: string | null; format?: Format };
+export type Booking = { courtLocationId: string; beginTimestamp: Date; endTimestamp: Date };
+export type CourtChoice =
+  { kind: "needed" } | ({ kind: "booked" } & Booking) | { kind: "walkOn"; courtLocationId: string };
+export type ScheduleInput = {
+  beginTimestamp: Date;
+  endTimestamp?: Date | null;
+  format?: Format;
+  court: CourtChoice;
+};
 export type ScheduleFilter = "myUpcoming" | "myPast";
 
 const creators = alias(users, "creator");
+const walkOnCourts = alias(courtLocations, "walkOnCourt");
 
 const statusOf = (status: string | null): Status =>
   status === "confirmed" || status === "declined" ? status : "invited";
@@ -219,26 +148,36 @@ const statusOf = (status: string | null): Status =>
 const nameOf = (guestName: string | null, accountName: string | null, status: Status) =>
   (status === "invited" ? guestName || accountName : accountName || guestName) ?? "";
 
+export type Court =
+  | { kind: "needed" }
+  | { kind: "booked"; id: string; name: string; beginTimestamp: Date; endTimestamp: Date }
+  | { kind: "walkOn"; id: string; name: string };
+
+const courtOf = (
+  booked: Omit<Extract<Court, { kind: "booked" }>, "kind"> | null,
+  walkOn: Omit<Extract<Court, { kind: "walkOn" }>, "kind"> | null,
+): Court =>
+  booked ? { kind: "booked", ...booked } : walkOn ? { kind: "walkOn", ...walkOn } : { kind: "needed" };
+
 /** Whoever can see a schedule can see its reservation too, so this needs only one check. */
 async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
   const rows = await db
     .select({
       id: schedules.id,
       beginTimestamp: schedules.beginTimestamp,
+      endTimestamp: schedules.endTimestamp,
       createdByUserId: schedules.createdByUserId,
       createdBy: creators.name,
       format: schedules.format,
-      reservation: {
-        id: reservations.id,
-        beginTimestamp: reservations.beginTimestamp,
-        endTimestamp: reservations.endTimestamp,
-      },
-      court: courtLocations.name,
+      reservation: { beginTimestamp: reservations.beginTimestamp, endTimestamp: reservations.endTimestamp },
+      booked: { id: courtLocations.id, name: courtLocations.name },
+      walkOn: { id: walkOnCourts.id, name: walkOnCourts.name },
     })
     .from(schedules)
     .innerJoin(creators, eq(creators.id, schedules.createdByUserId))
     .leftJoin(reservations, eq(reservations.id, schedules.reservationId))
     .leftJoin(courtLocations, eq(courtLocations.id, reservations.courtLocationId))
+    .leftJoin(walkOnCourts, eq(walkOnCourts.id, schedules.walkOnCourtId))
     .where(which)
     .orderBy(asc(schedules.beginTimestamp), schedules.id);
 
@@ -274,11 +213,11 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       confirmations.id,
     );
 
-  return rows.map(({ createdByUserId, reservation, court, ...schedule }) => {
+  return rows.map(({ createdByUserId, reservation, booked, walkOn, ...schedule }) => {
     const mine = createdByUserId === userId;
     return {
       ...schedule,
-      reservation: reservation && { ...reservation, court: court ?? "" },
+      court: courtOf(reservation && booked && { ...booked, ...reservation }, walkOn),
       mine,
       players: players
         .filter((each) => each.scheduleId === schedule.id)
@@ -293,11 +232,14 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
   });
 }
 
-/** The schedules that a person plays in. "Upcoming" keeps a schedule for one more day. */
+/**
+ * The schedules that a person plays in. "Upcoming" also has those of the last days, because the
+ * calendar begins on Sunday. Only the browser knows where that day begins, so it takes a day too many.
+ */
 export function listSchedules(db: Db, userId: string, filter: ScheduleFilter, now = new Date()) {
-  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const lastSunday = new Date(now.getTime() - 8 * day);
   const when =
-    filter === "myPast" ? lt(schedules.beginTimestamp, now) : gt(schedules.beginTimestamp, yesterday);
+    filter === "myPast" ? lt(schedules.beginTimestamp, now) : gt(schedules.beginTimestamp, lastSunday);
   return readSchedules(db, userId, and(player(db, userId), when));
 }
 
@@ -306,44 +248,74 @@ export async function findSchedule(db: Db, userId: string, id: string) {
   return found[0] ?? null;
 }
 
-async function insertSchedule(db: Db, userId: string, input: ScheduleInput) {
-  const [schedule] = await db
-    .insert(schedules)
-    .values({ ...input, createdByUserId: userId })
-    .returning({ id: schedules.id });
+/**
+ * Saves the court of a schedule, and gives what the schedule points to. `reservationId` is the one that
+ * it has now. A new time changes that reservation in place, also for another schedule that uses it.
+ */
+async function saveCourt(db: Db, userId: string, court: CourtChoice, reservationId: string | null = null) {
+  if (court.kind !== "booked")
+    return { reservationId: null, walkOnCourtId: court.kind === "walkOn" ? court.courtLocationId : null };
+  const { kind: _, ...booking } = court;
+  const own = and(eq(reservations.id, reservationId ?? ""), eq(reservations.byUserId, userId));
+  if (changed(await db.update(reservations).set(booking).where(own).returning()))
+    return { reservationId, walkOnCourtId: null };
+  const [made] = await db
+    .insert(reservations)
+    .values({ ...booking, byUserId: userId })
+    .returning({ id: reservations.id });
+  return { reservationId: made!.id, walkOnCourtId: null };
+}
+
+/** No page shows a reservation without a schedule, so it goes with the last one that used it. */
+async function dropUnused(db: Db, userId: string, reservationId: string | null) {
+  if (!reservationId || (await db.$count(schedules, eq(schedules.reservationId, reservationId)))) return;
   await db
-    .insert(confirmations)
-    .values({ scheduleId: schedule!.id, playerId: userId, status: "confirmed", confirmedAt: clock });
+    .delete(reservations)
+    .where(and(eq(reservations.id, reservationId), eq(reservations.byUserId, userId)));
 }
 
-/** Everyone on a schedule sees its reservation, so only the owner can attach one. */
-const ownsReservation = async (db: Db, userId: string, id: string) =>
-  (await db.$count(reservations, ownReservation(userId, id))) > 0;
-
-export async function addSchedule(db: Db, userId: string, input: ScheduleInput) {
-  if (input.reservationId && !(await ownsReservation(db, userId, input.reservationId))) return false;
-  await db.transaction((tx) => insertSchedule(tx, userId, input));
-  return true;
-}
+/** Its maker is the first player. Gives the id of the new schedule. */
+export const addSchedule = (db: Db, userId: string, { court, ...input }: ScheduleInput) =>
+  db.transaction(async (tx) => {
+    const [schedule] = await tx
+      .insert(schedules)
+      .values({ ...input, ...(await saveCourt(tx, userId, court)), createdByUserId: userId })
+      .returning({ id: schedules.id });
+    await tx
+      .insert(confirmations)
+      .values({ scheduleId: schedule!.id, playerId: userId, status: "confirmed", confirmedAt: clock });
+    return schedule!.id;
+  });
 
 const ownSchedule = (userId: string, id: string) =>
   and(eq(schedules.id, id), eq(schedules.createdByUserId, userId));
 
-export async function updateSchedule(db: Db, userId: string, id: string, input: ScheduleInput) {
-  const [schedule] = await db.select().from(schedules).where(ownSchedule(userId, id));
-  if (!schedule) return false;
-  if (
-    input.reservationId &&
-    input.reservationId !== schedule.reservationId &&
-    !(await ownsReservation(db, userId, input.reservationId))
-  )
-    return false;
-  return changed(await db.update(schedules).set(input).where(ownSchedule(userId, id)).returning());
-}
+export const updateSchedule = (
+  db: Db,
+  userId: string,
+  id: string,
+  { court, ...input }: ScheduleInput,
+): Promise<boolean> =>
+  db.transaction(async (tx) => {
+    const [before] = await tx.select().from(schedules).where(ownSchedule(userId, id)).for("update");
+    if (!before) return false;
+    const places = await saveCourt(tx, userId, court, before.reservationId);
+    await tx
+      .update(schedules)
+      .set({ ...input, ...places })
+      .where(ownSchedule(userId, id));
+    await dropUnused(tx, userId, before.reservationId);
+    return true;
+  });
 
-/** Its confirmations go too. */
-export const deleteSchedule = async (db: Db, userId: string, id: string) =>
-  changed(await db.delete(schedules).where(ownSchedule(userId, id)).returning());
+/** Its players and its reservation go too. */
+export const deleteSchedule = (db: Db, userId: string, id: string): Promise<boolean> =>
+  db.transaction(async (tx) => {
+    const [gone] = await tx.delete(schedules).where(ownSchedule(userId, id)).returning();
+    if (!gone) return false;
+    await dropUnused(tx, userId, gone.reservationId);
+    return true;
+  });
 
 /* Players */
 
@@ -412,8 +384,6 @@ export async function removePlayer(db: Db, userId: string, scheduleId: string, i
 /** Anyone can make an account, and the app sends these emails to people who did not ask for them. */
 export const inviteLimits = { perDay: 20, perAddress: 3 };
 type EmailKind = "invite" | "movedUp";
-const day = 24 * 60 * 60 * 1000;
-
 export type Refusal = "duplicate" | "limit" | "addressLimit" | "over";
 export type Invited = { refused: Refusal } | { id: string; secret: string; email: string };
 
@@ -561,6 +531,12 @@ export async function invitedPlayer(db: Db, secret: string, now: Date) {
   return player ?? null;
 }
 
+function withoutId(court: Court) {
+  if (court.kind === "needed") return court;
+  const { id: _, ...rest } = court;
+  return rest;
+}
+
 /** What someone with the link sees, also without an account. It holds no ids and no email address. */
 export async function findInvite(db: Db, secret: string, now = new Date()) {
   const player = await invitedPlayer(db, secret, now);
@@ -571,12 +547,9 @@ export async function findInvite(db: Db, secret: string, now = new Date()) {
   return {
     beginTimestamp: schedule.beginTimestamp,
     createdBy: schedule.createdBy,
+    endTimestamp: schedule.endTimestamp,
     format: schedule.format,
-    reservation: schedule.reservation && {
-      court: schedule.reservation.court,
-      beginTimestamp: schedule.reservation.beginTimestamp,
-      endTimestamp: schedule.reservation.endTimestamp,
-    },
+    court: withoutId(schedule.court),
     players: schedule.players.map(({ id, name, status }) => ({ name, status, me: id === player.id })),
   };
 }

@@ -193,6 +193,26 @@ sequenceDiagram
     W->>R: send the email
 ```
 
+### Fred books a court for a session that needs one
+
+1. The calendar shows the session with a dotted outline. Fred presses "Add court", then gives the court and from when until when.
+2. Live app checks that the session is Fred's and that the booking ends after it begins.
+3. Live app saves the reservation and points the session to it, in one step, in the live database. The time of the session does not change.
+4. The page of the session shows the court and its end. For everyone who plays, the calendar shows a solid outline.
+
+Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access, Invite page. Resend only gets a call when the same change gives someone a place.
+
+```mermaid
+sequenceDiagram
+    actor F as Fred
+    participant W as Live app
+    participant L as Live database
+    F->>W: court, from, until
+    W->>L: is it Fred's session?
+    W->>L: save the reservation and the session together
+    W-->>F: the session, with its court
+```
+
 ## Last reviewed
 
-2026-12-26, against `docs/superpowers/specs/2026-12-26-invites-design.md`.
+2026-12-27, against `docs/superpowers/specs/2026-12-26-calendar-design.md`.

@@ -1,10 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { z } from "zod";
+import { isComing } from "../../lib/calendar.ts";
+import { answersFor, formatName, statusText } from "../../lib/places.ts";
+import { AnswerForm } from "../components/answer-form.tsx";
 import { useChanges } from "../components/changes.tsx";
+import { CourtLine } from "../components/court-line.tsx";
+import { SmallCourt } from "../components/small-court.tsx";
 import { Time } from "../components/time.tsx";
-import { button, Heading, link, List, Loading, nameOr, tab } from "../components/ui.tsx";
-import { formatName, statusText } from "../../lib/places.ts";
+import { button, Heading, link, List, Loading, nameOr, plainButton, tab } from "../components/ui.tsx";
+import { Weeks } from "../components/weeks.tsx";
 import { getHome } from "../server/schedules.functions.ts";
 import { Route as Root } from "./__root.tsx";
 
@@ -19,9 +24,9 @@ export const Route = createFileRoute("/")({
 
 const Page = ({ children }: { children: ReactNode }) => (
   <>
-    <Heading title="Schedules">
+    <Heading title="Calendar">
       <Link to="/schedules/new" className={button}>
-        New schedule
+        New session
       </Link>
     </Heading>
     <div className="mb-4 flex gap-1">
@@ -46,13 +51,14 @@ function Pending() {
   );
 }
 
+type Session = NonNullable<Awaited<ReturnType<typeof getHome>>>["schedules"][number];
+
 function Home() {
   const { shows, withMyAnswer } = useChanges();
-  const schedules = Route.useLoaderData()
-    ?.filter(({ id }) => !shows("deleted", id))
-    .map(withMyAnswer);
+  const { type } = Route.useSearch();
+  const home = Route.useLoaderData();
 
-  if (!schedules)
+  if (!home)
     return (
       <div className="space-y-6 py-12 text-center">
         <h1 className="text-3xl font-semibold">Let’s go play tennis</h1>
@@ -62,31 +68,65 @@ function Home() {
       </div>
     );
 
+  const sessions = home.schedules.filter(({ id }) => !shows("deleted", id)).map(withMyAnswer);
+  const list = type ? sessions : sessions.filter((each) => isComing(each.beginTimestamp, home.now));
   return (
     <Page>
-      {schedules.length === 0 ? (
-        <p>No schedules yet</p>
+      {!type && <Weeks sessions={sessions} now={home.now} />}
+      {list.length === 0 ? (
+        <p>No sessions yet</p>
       ) : (
         <List>
-          {schedules.map((schedule) => (
-            <li key={schedule.id} className="py-3">
-              <Link to="/schedules/$id" params={{ id: schedule.id }} className={`${link} font-medium`}>
-                <Time at={schedule.beginTimestamp} />
-              </Link>
-              {schedule.reservation && <div className="break-words">{schedule.reservation.court}</div>}
-              <div className="break-words">
-                {formatName[schedule.format]}:{" "}
-                {schedule.players
-                  .map((player) => {
-                    const status = statusText(schedule.format, schedule.players, player);
-                    return `${nameOr(player.name)}${status === "confirmed" ? "" : ` (${status})`}`;
-                  })
-                  .join(", ")}
-              </div>
-            </li>
+          {list.map((session) => (
+            <Item key={session.id} session={session} canAct={!type} />
           ))}
         </List>
       )}
     </Page>
+  );
+}
+
+function Item({ session, canAct }: { session: Session; canAct: boolean }) {
+  const { id, beginTimestamp, endTimestamp, court, format, players, mine } = session;
+  // The day that the person chose in the weeks above.
+  const isChosen = useLocation({ select: ({ hash }) => hash === id });
+  const isAsked = players.some(({ me, status }) => me && status === "invited");
+  return (
+    <li
+      id={id}
+      className={`flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-2 py-3 ${
+        isChosen ? "bg-green-800/15 dark:bg-green-300/20" : ""
+      }`}
+    >
+      <SmallCourt court={court} format={format} players={players} className="w-12" />
+      <div className="min-w-0 flex-1 basis-48 break-words">
+        <Link to="/schedules/$id" params={{ id }} className={`${link} font-medium`}>
+          <Time at={beginTimestamp} until={endTimestamp} />
+        </Link>
+        <div>
+          <CourtLine court={court} begin={beginTimestamp} />
+        </div>
+        <div>
+          {formatName[format]}:{" "}
+          {players
+            .map((player) => {
+              const status = statusText(format, players, player);
+              return `${nameOr(player.name)}${status === "confirmed" ? "" : ` (${status})`}`;
+            })
+            .join(", ")}
+        </div>
+      </div>
+      {canAct && isAsked && (
+        <AnswerForm
+          id={id}
+          answers={answersFor(format, players).filter(({ answer }) => answer === "confirmed")}
+        />
+      )}
+      {canAct && mine && court.kind === "needed" && (
+        <Link to="/schedules/$id/edit" params={{ id }} className={plainButton}>
+          Add court
+        </Link>
+      )}
+    </li>
   );
 }

@@ -25,7 +25,7 @@ function Court() {
           <Link to="/court-locations/$id/edit" params={{ id: court.id }} className={button}>
             Edit
           </Link>
-          {!court.booked && (
+          {!court.used && (
             <DeleteButton id={court.id} name={court.name} list="/court-locations" action={deleteCourt} />
           )}
         </div>

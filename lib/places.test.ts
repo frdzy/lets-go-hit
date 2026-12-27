@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   answersFor,
   arrange,
+  markOf,
   places,
   placesText,
   statusText,
@@ -93,4 +94,22 @@ test("a list says who waits, and in which order", () => {
     "number 2 on the waitlist",
     "invited",
   ]);
+});
+
+test("the small court says who plays, who waits and what the court is", () => {
+  const yes = (...names: string[]) =>
+    names.map((name) => ({ name, me: false, status: "confirmed" as const }));
+  const asked = { name: "Gus", me: true, status: "invited" as const };
+  expect(markOf("needed", "singles", [...yes("Fred"), asked])).toMatchObject({
+    size: 2,
+    playing: 1,
+    waiting: 0,
+    text: "Needs a court, 1 of 2 players",
+  });
+  // "Either" is singles until a third player confirms.
+  expect(markOf("walkOn", "either", yes("Fred", "Ana")).text).toBe("Walk-on, 2 of 2 players");
+  expect(markOf("walkOn", "either", yes("Fred", "Ana", "Bo")).text).toBe("Walk-on, 3 of 4 players");
+  expect(markOf("booked", "doubles", yes("Fred", "Ana", "Bo", "Kim", "Lee", "Max")).text).toBe(
+    "Court booked, 4 of 4 players, 2 waiting",
+  );
 });
