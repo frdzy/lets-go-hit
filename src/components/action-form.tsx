@@ -1,5 +1,6 @@
 import { isRedirect, useRouter } from "@tanstack/react-router";
 import { useState, type ComponentProps, type SubmitEvent } from "react";
+import { z } from "zod";
 import { useChanges, type Change } from "./changes.tsx";
 import { Busy } from "./ui.tsx";
 
@@ -14,13 +15,15 @@ function addTimeZones(form: HTMLFormElement, data: FormData) {
 /** The browser finishes this call also when the person closes or reloads the page. */
 const lastingFetch: typeof fetch = (input, init) => fetch(input, { ...init, keepalive: true });
 
-/** Calls the server. Gives the page that it sends the person to, if any. */
+const refusal = z.object({ problem: z.string() });
+
+/** Calls the server. Gives the page that it sends the person to, or why it refused, if any. */
 async function call(action: Action, data: FormData, lasting: boolean) {
   const answer = await action({ data, fetch: lasting ? lastingFetch : undefined }).catch((error: unknown) => {
     if (isRedirect(error)) return error;
     throw error;
   });
-  return isRedirect(answer) ? answer : null;
+  return { next: isRedirect(answer) ? answer : null, refused: refusal.safeParse(answer).data?.problem };
 }
 
 /**
@@ -34,6 +37,7 @@ export function ActionForm({
   problem = "Something went wrong. Try again.",
   instant,
   reload,
+  onDone,
   ...props
 }: {
   action: Action;
@@ -48,6 +52,8 @@ export function ActionForm({
   instant?: Change & { to?: "/" | "/reservations" | "/court-locations" };
   /** Loads the whole page after it, so nothing of the person before stays in the browser. */
   reload?: boolean;
+  /** Runs when the server has done it and the page shows it, for example to close the form. */
+  onDone?: () => void;
 } & Omit<ComponentProps<"form">, "action" | "method" | "onSubmit">) {
   const router = useRouter();
   const { start, undo, tell } = useChanges();
@@ -69,7 +75,13 @@ export function ActionForm({
     }
     try {
       // An instant change looks done already, so the person may leave before the server has it.
-      const next = await call(action, data, !!instant);
+      const { next, refused } = await call(action, data, !!instant);
+      if (refused !== undefined) {
+        if (instant) undo(instant);
+        tell(refused);
+        setBusy(false);
+        return;
+      }
       if (reload) return window.location.assign("/");
       if (instant && next?.options.to === instant.to) {
         await router.invalidate();
@@ -81,6 +93,7 @@ export function ActionForm({
         const current = router.invalidate();
         await (next ? router.navigate(router.resolveRedirect(next).options) : current);
       }
+      onDone?.();
     } catch {
       if (instant) undo(instant);
       tell(problem);

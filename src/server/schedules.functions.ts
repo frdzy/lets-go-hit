@@ -4,9 +4,10 @@ import { z } from "zod";
 import { withDb } from "../../db/client.ts";
 import * as queries from "../../db/queries.ts";
 import { currentUser, requireUser } from "../../lib/auth.ts";
-import { form, found, id, optionalText, time } from "./form.ts";
+import { log } from "../../lib/log.ts";
+import { form, format, found, id, optionalText, time } from "./form.ts";
 
-const input = z.object({ beginTimestamp: time, reservationId: optionalText });
+const input = z.object({ beginTimestamp: time, reservationId: optionalText, format });
 const done = () => redirect({ to: "/", statusCode: 303 });
 
 /** Null for a visitor. A person without a name gives one first, because other players see it. */
@@ -55,9 +56,11 @@ export const deleteSchedule = createServerFn({ method: "POST" })
     throw done();
   });
 
-export const confirmSchedule = createServerFn({ method: "POST" })
-  .validator(form(z.object({ id })))
+/** A player with an account answers. A guest uses the link, see players.functions.ts. */
+export const answerSchedule = createServerFn({ method: "POST" })
+  .validator(form(z.object({ id, answer: z.enum(["confirmed", "declined"]) })))
   .handler(async ({ data }) => {
     const user = await requireUser();
-    found(await withDb((db) => queries.confirm(db, user.id, data.id)));
+    found(await withDb((db) => queries.answerSchedule(db, user.id, data.id, data.answer)));
+    log.info("player.answered", { scheduleId: data.id, answer: data.answer, by: "account" });
   });

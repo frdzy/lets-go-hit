@@ -6,7 +6,8 @@ import { toFieldValue } from "./time.tsx";
  * One look for each meaning:
  * - filled or with a border: it does something
  * - underlined: it opens another page
- * - tinted: the page or list that is open now
+ * - tinted: the page or list that is open now, or the choice that is on
+ * - on a court (court.tsx), filled is a player and tinted is an open place
  */
 const press = "active:opacity-75 disabled:cursor-default disabled:opacity-60";
 export const button = `inline-block rounded-md bg-green-800 px-4 py-2 font-medium text-white dark:bg-green-300 dark:text-neutral-950 ${press}`;

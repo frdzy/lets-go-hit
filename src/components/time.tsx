@@ -19,6 +19,26 @@ export function Time({ at, until }: { at: Date; until?: Date }) {
   );
 }
 
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** Only the hour, for a time on a day that the page shows already. */
+export function Clock({ at }: { at: Date }) {
+  const hydrated = useHydrated();
+  return <time dateTime={at.toISOString()}>{hydrated ? clock.format(at) : "\u00a0"}</time>;
+}
+
+/** Tells the server the person's time zone, for the time in an email. */
+export function TimeZoneField() {
+  const hydrated = useHydrated();
+  return (
+    <input
+      type="hidden"
+      name="timeZone"
+      value={hydrated ? Intl.DateTimeFormat().resolvedOptions().timeZone : ""}
+    />
+  );
+}
+
 /** For option texts, which can hold only text. */
 export const useTimeText = () => {
   const hydrated = useHydrated();
