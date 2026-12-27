@@ -48,7 +48,8 @@ export function ChangesProvider({ children }: { children: ReactNode }) {
       {problem && (
         <div
           role="alert"
-          className="fixed inset-x-4 bottom-4 z-10 mx-auto flex max-w-md items-center justify-between gap-4 rounded-md bg-neutral-950 px-4 py-3 text-white shadow-lg dark:bg-neutral-50 dark:text-neutral-950"
+          // At the top: on a phone, it would cover the button at the end of a long form.
+          className="fixed inset-x-4 top-4 z-10 mx-auto flex max-w-md items-center justify-between gap-4 rounded-md bg-neutral-950 px-4 py-3 text-white shadow-lg dark:bg-neutral-50 dark:text-neutral-950"
         >
           <p className="min-w-0 break-words">{problem}</p>
           <button type="button" className={plainButton} onClick={() => tell(null)}>

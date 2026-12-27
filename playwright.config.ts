@@ -14,12 +14,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   forbidOnly: !!process.env.CI,
   // No retries: they hide a test that fails only sometimes.
-  reporter: process.env.CI
-    ? [
-        ["list", { printSteps: true }],
-        ["html", { open: "never" }],
-      ]
-    : "list",
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
