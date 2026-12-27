@@ -404,6 +404,108 @@ test("someone with an account has the invite in their list", async ({ page, brow
   await expect(friend.getByRole("button", { name: "I’m in" })).toBeVisible();
 });
 
+/** Empty makes a link for a group on the open session. */
+async function groupLink(page: Page) {
+  await page.getByRole("button", { name: "Invite a group" }).click();
+  await expect(page.getByLabel("Link")).toHaveValue(/\/join#[\w-]{22}$/);
+  return page.getByLabel("Link").inputValue();
+}
+
+test("a group joins with one link: someone new, then someone with an account", async ({ page, browser }) => {
+  const email = `${unique("nia")}@example.com`;
+  page.on("dialog", (dialog) => dialog.accept());
+  await newSession(page, "Singles");
+  const link = await groupLink(page);
+  await expect(page.getByRole("button", { name: "Invite a group" })).toBeHidden();
+  await fits(page);
+
+  const friend = await (await browser.newContext()).newPage();
+  await friend.goto(link);
+  await expect(friend).toHaveTitle("You’re invited to play tennis");
+  await expect(friend.getByRole("heading", { name: "Empty is looking for players" })).toBeVisible();
+  const places = friend.getByRole("region", { name: "Singles" }).getByRole("listitem");
+  await expect(places).toHaveText(["Empty", "Maybe you?"]);
+  await friend.getByRole("button", { name: "I’m in" }).click();
+  await friend.getByLabel("Name").fill("Nia");
+  await friend.getByLabel("Email").fill(email);
+  await friend.getByRole("button", { name: "Email me a code" }).click();
+  await friend.getByLabel("Code").fill(await readCode(email));
+  await fits(friend);
+  await friend.getByRole("button", { name: "I’m in" }).click();
+  await expect(friend.getByText("Nia (you): confirmed")).toBeVisible();
+  await expect(friend.getByRole("link", { name: "Nia" })).toBeVisible();
+  await expect(friend.getByRole("heading", { name: "Group link" })).toBeHidden();
+  await friend.getByRole("button", { name: "Can’t make it" }).click();
+  await friend.getByRole("button", { name: "I’m in" }).click();
+  await expect(friend.getByText("Nia (you): confirmed")).toBeVisible();
+
+  // The link leads to the session from now on
+  await friend.goto("/");
+  await friend.goto(link);
+  await expect(friend.getByText("Nia (you): confirmed")).toBeVisible();
+
+  // Someone who is signed in needs one press. It is full, so they wait.
+  const gus = await (await browser.newContext()).newPage();
+  await sampleUser(gus, "Gus");
+  await gus.goto(link);
+  await gus.getByRole("button", { name: "Join the waitlist" }).click();
+  await expect(gus.getByText("Gus (you): number 1 on the waitlist")).toBeVisible();
+
+  // Another day, the page no longer has the link, so it makes one more. The first one still works.
+  await page.reload();
+  await expect(page.getByText("Gus: number 1 on the waitlist")).toBeVisible();
+  await expect(page.getByLabel("Link")).toBeHidden();
+  await page.getByRole("button", { name: "Share link" }).click();
+  await expect(page.getByLabel("Link")).toHaveValue(/\/join#[\w-]{22}$/);
+  const second = await page.getByLabel("Link").inputValue();
+  expect(second).not.toBe(link);
+  const visitor = await (await browser.newContext()).newPage();
+  for (const each of [link, second]) {
+    await visitor.goto("/healthz");
+    await visitor.goto(each);
+    await expect(visitor.getByRole("button", { name: "Join the waitlist" })).toBeVisible();
+  }
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Gus:" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(page.getByText("Gus: number 1")).toBeHidden();
+  await gus.goto("/");
+  await gus.goto(link);
+  await expect(gus.getByRole("heading", { name: "You can’t join with this link" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await expect(page.getByRole("button", { name: "Invite a group" })).toBeVisible();
+  await visitor.reload();
+  await expect(visitor.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+});
+
+test("someone who was added by name takes that place with the link", async ({ page, browser }) => {
+  await newSession(page, "Doubles");
+  await page.getByRole("button", { name: "Add confirmed name" }).click();
+  await page.getByLabel("Name").fill("Gus");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Gus: confirmed")).toBeVisible();
+  const link = await groupLink(page);
+
+  const friend = await (await browser.newContext()).newPage();
+  await sampleUser(friend, "Gus");
+  await friend.goto(link);
+  await friend.getByRole("button", { name: "I’m in" }).click();
+  await expect(friend.getByText("Empty added Gus already. Is that you?")).toBeVisible();
+  await fits(friend);
+  await friend.getByRole("button", { name: "Yes, that’s me" }).click();
+  await expect(friend.getByText("Gus (you): confirmed")).toBeVisible();
+  await expect(friend.getByRole("region", { name: "Doubles" }).getByRole("listitem")).toHaveText([
+    "Empty",
+    "Gus",
+    "TBD",
+    "TBD",
+  ]);
+});
+
 test("each click shows something before the server answers", async ({ page }) => {
   const email = `${unique("slow")}@example.com`;
   const court = unique("Slow court");

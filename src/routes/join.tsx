@@ -1,0 +1,209 @@
+import { createFileRoute, useHydrated, useLocation } from "@tanstack/react-router";
+import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import { answersFor } from "../../lib/places.ts";
+import { CourtLine } from "../components/court-line.tsx";
+import { Court } from "../components/court.tsx";
+import { SignIn } from "../components/sign-in.tsx";
+import { Time } from "../components/time.tsx";
+import { Busy, Heading, Loading, nameOr, plainButton, SubmitButton, TextField } from "../components/ui.tsx";
+import { joinGroup, readGroupLink } from "../server/group-link.functions.ts";
+import { Route as Root } from "./__root.tsx";
+
+const title = "You’re invited to play tennis";
+
+/**
+ * The page of the link for a group. The secret after # opens one session, and an account says who
+ * joins. A chat shows the title next to the link. It is the same for each link, because a chat
+ * never sends what is after #.
+ */
+export const Route = createFileRoute("/join")({
+  head: () => ({
+    meta: [{ title }, { property: "og:title", content: title }, { name: "robots", content: "noindex" }],
+  }),
+  component: JoinPage,
+});
+
+function JoinPage() {
+  const secret = useLocation({ select: ({ hash }) => hash });
+  // The server never gets what is after #, so it cannot know yet if a link is complete.
+  if (!useHydrated()) return <Loading />;
+  return secret ? <Join key={secret} secret={secret} /> : <Gone />;
+}
+
+const Gone = () => (
+  <>
+    <Heading title="This link no longer works" />
+    <p>Ask the person who sent it for a new one.</p>
+  </>
+);
+
+/** A full load, so nothing of the signed-out page stays. */
+const openSession = (id: string) => window.location.replace(`/schedules/${id}`);
+
+type Data = NonNullable<Awaited<ReturnType<typeof readGroupLink>>>;
+type Open = Extract<Data, { kind: "open" }>;
+
+function Join({ secret }: { secret: string }) {
+  const [data, setData] = useState<Data | null | "loading" | "failed">("loading");
+
+  useEffect(() => {
+    let left = false;
+    readGroupLink({ data: { secret } }).then(
+      (data) => {
+        if (left) return;
+        // Those who are in answer on the page of the session.
+        if (data?.kind === "player") openSession(data.scheduleId);
+        else setData(data);
+      },
+      () => left || setData("failed"),
+    );
+    return () => void (left = true);
+  }, [secret]);
+
+  if (data === "loading") return <Loading />;
+  if (data === "failed") return <Heading title="Could not open this link. Load the page again." />;
+  if (!data) return <Gone />;
+  if (data.kind === "player") return <Loading />;
+  if (data.kind === "removed") return <Removed createdBy={data.createdBy} />;
+  return <Session secret={secret} session={data} />;
+}
+
+const Removed = ({ createdBy }: { createdBy: string }) => (
+  <>
+    <Heading title="You can’t join with this link" />
+    <p>Ask {nameOr(createdBy)} for an invite.</p>
+  </>
+);
+
+/** What the page shows in place of the button. */
+type Step =
+  | { kind: "ask" }
+  | { kind: "signIn" }
+  | { kind: "name" }
+  | { kind: "sameName"; name: string }
+  | { kind: "gone" }
+  | { kind: "removed" }
+  | { kind: "crowded" };
+
+function Session({ secret, session }: { secret: string; session: Open }) {
+  const me = Root.useLoaderData();
+  const [step, setStep] = useState<Step>({ kind: "ask" });
+  const [busy, setBusy] = useState<"same" | "other" | "ask" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const { format, court, beginTimestamp, endTimestamp, createdBy } = session;
+  const players = [...session.players, { name: "", me: true, status: "invited" as const }];
+  const label = answersFor(format, players)[0]!.label;
+
+  /** The person is signed in by now. */
+  async function join(name?: string, is?: "same" | "other") {
+    setBusy(is ?? "ask");
+    setProblem(null);
+    try {
+      const joined = await joinGroup({ data: { secret, name: name || undefined, is } });
+      // Stays busy until the page of the session is there.
+      if ("scheduleId" in joined) return openSession(joined.scheduleId);
+      if ("problem" in joined) {
+        setProblem(joined.problem);
+        setStep({ kind: "name" });
+      } else if ("sameName" in joined) setStep({ kind: "sameName", name: joined.sameName });
+      else setStep({ kind: joined.refused });
+    } catch {
+      setProblem("Could not add you. Try again.");
+      setStep({ kind: "ask" });
+    }
+    setBusy(null);
+  }
+
+  // After the code, the person is signed in, but this page still has what it loaded before that.
+  const [signedIn, setSignedIn] = useState(false);
+  const start = () => {
+    if (!me && !signedIn) setStep({ kind: "signIn" });
+    else if (me && !me.name) setStep({ kind: "name" });
+    else void join();
+  };
+
+  if (step.kind === "gone") return <Gone />;
+  if (step.kind === "removed") return <Removed createdBy={createdBy} />;
+  return (
+    <>
+      <Heading title={`${nameOr(createdBy)} is looking for players`} />
+      <div className="mb-6">
+        <p className="font-medium">
+          <Time at={beginTimestamp} until={endTimestamp} />
+        </p>
+        <p className="break-words">
+          <CourtLine court={court} begin={beginTimestamp} />
+        </p>
+      </div>
+      <Court kind={court.kind} format={format} players={players} />
+      {problem && (
+        <p role="alert" className="mb-4">
+          {problem}
+        </p>
+      )}
+      {step.kind === "crowded" && <p role="status">The list is full</p>}
+      {step.kind === "ask" && (
+        <Busy value={busy !== null}>
+          <SubmitButton type="button" onClick={start}>
+            {label}
+          </SubmitButton>
+        </Busy>
+      )}
+      {step.kind === "signIn" && (
+        <Narrow>
+          <SignIn
+            askName
+            submit={label}
+            onSignedIn={(name) => {
+              setSignedIn(true);
+              return join(name);
+            }}
+          />
+        </Narrow>
+      )}
+      {step.kind === "name" && (
+        <Narrow>
+          <form
+            method="post"
+            className="space-y-4"
+            onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              void join(String(new FormData(event.currentTarget).get("name")));
+            }}
+          >
+            <TextField label="Name" name="name" autoComplete="name" maxLength={60} autoFocus required />
+            <Busy value={busy !== null}>
+              <SubmitButton>{label}</SubmitButton>
+            </Busy>
+          </form>
+        </Narrow>
+      )}
+      {step.kind === "sameName" && (
+        <>
+          <p className="mb-4 font-medium break-words">
+            {nameOr(createdBy)} added {step.name} already. Is that you?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Busy value={busy === "same"}>
+              <SubmitButton type="button" onClick={() => void join(undefined, "same")}>
+                Yes, that’s me
+              </SubmitButton>
+            </Busy>
+            <Busy value={busy === "other"}>
+              <SubmitButton
+                type="button"
+                className={plainButton}
+                onClick={() => void join(undefined, "other")}
+              >
+                No, someone else
+              </SubmitButton>
+            </Busy>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+const Narrow = ({ children }: { children: ReactNode }) => <div className="max-w-sm">{children}</div>;

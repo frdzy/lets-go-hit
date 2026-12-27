@@ -608,12 +608,17 @@ export const groupLinkLimits = { links: 20, players: 24 };
  * database holds only hashes, so nobody can see an old link again. Null when the schedule is not
  * this person's.
  */
-export const makeGroupLink = (db: Db, userId: string, scheduleId: string, timeZone: string) =>
+export const makeGroupLink = (
+  db: Db,
+  userId: string,
+  scheduleId: string,
+  timeZone: string,
+): Promise<{ refused: "over" | "links" } | { secret: string } | null> =>
   db.transaction(async (tx) => {
     const [schedule] = await tx.select().from(schedules).where(ownSchedule(userId, scheduleId)).for("update");
     if (!schedule) return null;
-    if (await isOver(tx, scheduleId)) return { refused: "over" as const };
-    if (schedule.groupLinkHashes.length >= groupLinkLimits.links) return { refused: "links" as const };
+    if (await isOver(tx, scheduleId)) return { refused: "over" };
+    if (schedule.groupLinkHashes.length >= groupLinkLimits.links) return { refused: "links" };
     const secret = newSecret();
     await tx
       .update(schedules)
