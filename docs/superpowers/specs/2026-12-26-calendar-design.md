@@ -33,7 +33,7 @@ Layouts that Fred saw: month and list, one week and list, week by the hour. Fred
 
 **Strips:** three rows of seven days, from Sunday of this week. Today is tinted. Under a date there is one small court for each session, and a second one goes below it.
 
-- The outline is the court: solid is booked, dotted needs a court, dashed is a walk-on attempt.
+- The outline is the court: solid is booked, dotted needs a court, dashed is a walk-on attempt. The big court on the page of a session or an invite has the same outline.
 - The sections are the players: two for singles, four for doubles. A session that can be either has two, and gets four when a third player confirms. A confirmed player fills one. Someone invited does not.
 - "+2" at the corner means that two people wait for a place.
 - A tap on a day with a session goes to it in the list. A tap on an empty day opens a new session on that day.

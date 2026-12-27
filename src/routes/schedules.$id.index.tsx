@@ -26,7 +26,7 @@ function Session() {
   return (
     <>
       <Heading title={<Time at={beginTimestamp} until={endTimestamp} />} />
-      <Court format={format} players={players} />
+      <Court kind={court.kind} format={format} players={players} />
       {answers.length > 0 && (
         <div className="mb-8 flex flex-wrap gap-2">
           <AnswerForm id={id} answers={answers} />

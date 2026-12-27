@@ -1,11 +1,5 @@
 import { markOf, type CourtKind, type Format, type Player } from "../../lib/places.ts";
-
-const outline: Record<CourtKind, { strokeWidth: number; strokeDasharray?: string }> = {
-  booked: { strokeWidth: 2 },
-  // Dashes without length and with round ends are dots.
-  needed: { strokeWidth: 2.8, strokeDasharray: "0 4.6" },
-  walkOn: { strokeWidth: 2, strokeDasharray: "7 4" },
-};
+import { CourtOutline } from "./court-outline.tsx";
 
 /**
  * A session at a glance. The outline is the court: solid is booked, dotted needs one, dashed is a walk-on.
@@ -46,15 +40,16 @@ export function SmallCourt({
           }
         />
       ))}
-      <rect
+      <CourtOutline
+        kind={court.kind}
+        dots={24}
+        dashes={10}
+        dotSize={2.8}
         x={1.5}
         y={1.5}
         width={37}
         height={23}
-        rx={4}
-        strokeLinecap={court.kind === "needed" ? "round" : undefined}
-        {...outline[court.kind]}
-        className="fill-none stroke-green-800 dark:stroke-green-300"
+        rx={4.46} // With this corner, the dots are the same on the left and on the right.
       />
       {mark.waiting > 0 && (
         <text

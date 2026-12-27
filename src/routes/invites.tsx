@@ -94,7 +94,7 @@ function Invite({ secret }: { secret: string }) {
           <CourtLine court={court} begin={beginTimestamp} />
         </p>
       </div>
-      <Court format={format} players={players} />
+      <Court kind={court.kind} format={format} players={players} />
       <p role="status" className="mb-4 font-medium empty:hidden">
         {said}
       </p>
