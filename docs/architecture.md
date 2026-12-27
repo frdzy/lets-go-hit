@@ -13,7 +13,8 @@
 | Access (Cloudflare) | Who can open the previews | Accounts in the app |
 | Live app (the Worker `lets-go-hit`) | letsgoplaytennis.app | Previews, the direct address of the live database |
 | Live database (a Neon branch) | Data of real people | Previews |
-| Resend | Sending the sign-in codes | Whether a preview or the live app asks |
+| Resend | Sending the sign-in codes and the invites | Whether a preview or the live app asks, who said yes |
+| Invite page (`/invites`) | Showing one schedule to whoever has its link, and sending their answer | Any other schedule, email addresses, whether an address has an account |
 
 ## Use cases
 
@@ -116,6 +117,59 @@ sequenceDiagram
     B->>G: failure on the commit
 ```
 
+### Fred invites a friend, who answers without an account
+
+1. Live app checks that the schedule is Fred's, and the limits for emails.
+2. Live app saves the friend as an invited player in the live database, with only the hash of the secret in the link.
+3. Live app asks Resend to send the email, then saves that it went out.
+4. The friend opens the link. The secret is after `#`, so the browser does not send it with the address. Invite page sends it to the live app, which finds the invitation by its hash.
+5. The friend presses "I'm in". Invite page sends the answer, and live app saves it in the live database.
+
+Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access
+
+```mermaid
+sequenceDiagram
+    actor F as Fred
+    actor G as Friend
+    participant P as Invite page
+    participant W as Live app
+    participant L as Live database
+    participant R as Resend
+    F->>W: name and email address
+    W->>L: check the limits, save the player and the hash
+    W->>R: send the email
+    W->>L: the email went out
+    G->>P: open the link
+    P->>W: secret
+    W->>L: find by hash
+    W-->>P: one schedule
+    G->>P: I'm in
+    P->>W: secret and answer
+    W->>L: save the answer
+```
+
+### The email cannot be sent
+
+1. Live app asks Resend to send the email, and it fails.
+2. Live app writes the failure to its log, without the address.
+3. Live app shows the player as "email not sent", with "Send again". That makes a new link, and the old one stops.
+
+Does not touch: Invite page, GitHub, Previews, Access
+
+```mermaid
+sequenceDiagram
+    actor F as Fred
+    participant W as Live app
+    participant R as Resend
+    participant L as Live database
+    W->>R: send the email
+    R-->>W: error
+    W-->>F: email not sent
+    F->>W: Send again
+    W->>L: new hash
+    W->>R: send the email
+```
+
 ## Last reviewed
 
-2026-12-26, against `docs/superpowers/specs/2026-12-26-auto-deploy-design.md`.
+2026-12-26, against `docs/superpowers/specs/2026-12-26-invites-design.md`.

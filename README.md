@@ -54,5 +54,6 @@ Each push to a branch builds a preview, and Cloudflare puts its link on the pull
 - [ ] Remove what is left of the RedwoodJS app in the database: the old columns in `"User"` and the table `"UserCredential"`.
 - [ ] Put Hyperdrive between the Worker and Postgres. It keeps connections open, so a request does not wait for a new one. Create it with the direct address, and use its binding in `db/client.ts` in place of `DATABASE_URL`.
 - [ ] Limit the key of the Cloudflare build to one Worker, once Workers Builds takes such a key. Today the key can change every Worker in the account, with the live app, and code in any branch of this repository can use it. Only a separate Cloudflare account would prevent that, and it is too much work for what it protects now. So we accept this risk: only collaborators can push, and there are no real users yet. Decide again when either changes.
-- [ ] Invite a player by email
+- [ ] Tell the players when a schedule moves or is deleted. Today they see it only when they look.
+- [ ] Invite by phone. The button only shows "coming soon". To count who wants it, look for `invite.phone_wanted` in the logs.
 - [ ] "Attach" feature to search for a reservation

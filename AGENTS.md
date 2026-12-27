@@ -44,7 +44,7 @@ Use the `ship` skill to send finished work.
 ## Look
 - No gray explanation text.
 - Add a tooltip only for something advanced that people cannot guess.
-- One look for each meaning, see `src/components/ui.tsx`. Filled or with a border: it does something. Underlined: it opens another page. Tinted: the page that is open now.
+- One look for each meaning, see `src/components/ui.tsx`. Filled or with a border: it does something. Underlined: it opens another page. Tinted: the page that is open now, or the choice that is on. The places on a court are the exception, see `src/components/court.tsx`.
 
 ## Web app
 TanStack Start on Cloudflare Workers, with React, Tailwind and Drizzle.

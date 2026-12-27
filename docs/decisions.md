@@ -13,3 +13,11 @@ It is one part less to set up before going live. The cost is a new database conn
 ## 2026-12-26: A merge to main deploys the live app, with its migrations
 
 Cloudflare does it, so no key is in GitHub. Migrations run by themselves, because one forgotten step would put new code on an old database. The cost: the build for main holds the login of the live database. See [the design](superpowers/specs/2026-12-26-auto-deploy-design.md).
+
+## 2026-12-26: An invited person answers from the link in the email, without an account
+
+One press is less to ask of a friend than a second email with a code. The cost: someone who gets the email forwarded can answer for them. See [the design](superpowers/specs/2026-12-26-invites-design.md).
+
+## 2026-12-26: The first to say yes get the places
+
+A session is singles, doubles or either. Whoever says yes after that waits, and moves up when someone leaves. Nobody sets the waitlist by hand.
