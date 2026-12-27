@@ -10,6 +10,7 @@ import {
   isNull,
   lt,
   ne,
+  not,
   or,
   sql,
   type SQL,
@@ -17,6 +18,7 @@ import {
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias } from "drizzle-orm/pg-core";
 import { arrange, type Answer, type Format, type Status } from "../lib/places.ts";
+import { maybeSamePerson } from "../lib/plain-name.ts";
 import { hashSecret, newSecret } from "../lib/secret.ts";
 import {
   confirmations,
@@ -38,6 +40,8 @@ import {
  * - A confirmation: the people on its schedule see it. Only the player answers.
  * - An invitation: whoever has the link sees its schedule, without ids, and answers for that player.
  *   Only the creator of the schedule sees the email address.
+ * - A group link: whoever has it sees its schedule, without ids, and joins with an account. Only the
+ *   creator makes it, turns it off and sees that there is one.
  *
  * Every query takes the database first, so tests can pass a transaction, and then the person who asks.
  * A change returns false when the record does not exist or is not that person's.
@@ -169,6 +173,7 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       createdByUserId: schedules.createdByUserId,
       createdBy: creators.name,
       format: schedules.format,
+      groupLink: sql<boolean>`cardinality(${schedules.groupLinkHashes}) > 0`,
       reservation: { beginTimestamp: reservations.beginTimestamp, endTimestamp: reservations.endTimestamp },
       booked: { id: courtLocations.id, name: courtLocations.name },
       walkOn: { id: walkOnCourts.id, name: walkOnCourts.name },
@@ -213,12 +218,13 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       confirmations.id,
     );
 
-  return rows.map(({ createdByUserId, reservation, booked, walkOn, ...schedule }) => {
+  return rows.map(({ createdByUserId, reservation, booked, walkOn, groupLink, ...schedule }) => {
     const mine = createdByUserId === userId;
     return {
       ...schedule,
       court: courtOf(reservation && booked && { ...booked, ...reservation }, walkOn),
       mine,
+      groupLink: mine && groupLink,
       players: players
         .filter((each) => each.scheduleId === schedule.id)
         .map(({ id, playerId, accountName, guestName, status, email, sent }) => ({
@@ -368,7 +374,7 @@ export async function addConfirmedName(db: Db, userId: string, scheduleId: strin
   return true;
 }
 
-/** Any player except the creator. An invited one can no longer use the link. */
+/** Any player except the creator. They can no longer use their link, or join with a group link. */
 export async function removePlayer(db: Db, userId: string, scheduleId: string, id: string) {
   if (!(await ownsSchedule(db, userId, scheduleId))) return false;
   const player = and(
@@ -376,7 +382,15 @@ export async function removePlayer(db: Db, userId: string, scheduleId: string, i
     eq(confirmations.scheduleId, scheduleId),
     or(isNull(confirmations.playerId), ne(confirmations.playerId, userId)),
   );
-  return changed(await db.delete(confirmations).where(player).returning());
+  const [gone] = await db.delete(confirmations).where(player).returning();
+  if (gone?.playerId)
+    await db
+      .update(schedules)
+      .set({ groupLinkRemoved: sql`array_append(${schedules.groupLinkRemoved}, ${gone.playerId})` })
+      .where(
+        and(eq(schedules.id, scheduleId), not(arrayContains(schedules.groupLinkRemoved, [gone.playerId]))),
+      );
+  return !!gone;
 }
 
 /* Invitations */
@@ -489,33 +503,39 @@ export async function markSent(db: Db, confirmationId: string) {
 }
 
 /**
- * One more link for a player who moved up from the waitlist, for the email that says so.
- * Null for a player without an address, and when the email would be one too many.
+ * Where to write to a player who moved up from the waitlist. Someone who was invited gets one more link,
+ * and someone who joined with a group link needs none, because they have an account.
+ * Null for a player with only a name, and when the email would be one too many.
  */
 export const inviteMovedUp = (db: Db, id: string) =>
   db.transaction(async (tx) => {
-    const [invitation] = await tx
+    const [player] = await tx
       .select({
-        id: invitations.id,
-        email: invitations.email,
-        timeZone: invitations.timeZone,
+        invitation: { id: invitations.id, email: invitations.email, timeZone: invitations.timeZone },
+        account: users.email,
+        groupTimeZone: schedules.groupLinkTimeZone,
         scheduleId: schedules.id,
         by: schedules.createdByUserId,
       })
-      .from(invitations)
-      .innerJoin(confirmations, eq(confirmations.id, invitations.confirmationId))
+      .from(confirmations)
       .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
+      .leftJoin(invitations, eq(invitations.confirmationId, confirmations.id))
+      .leftJoin(users, eq(users.id, confirmations.playerId))
       .where(eq(confirmations.id, id));
-    if (!invitation) return null;
-    const { email, timeZone, scheduleId, by } = invitation;
+    if (!player) return null;
+    const { invitation, scheduleId, by } = player;
+    const email = invitation?.email ?? player.account;
+    const timeZone = invitation?.timeZone ?? player.groupTimeZone;
+    if (!email || !timeZone) return null;
     await waitForTurn(tx, by);
     if (await countEmail(tx, by, scheduleId, email, "movedUp")) return null;
-    const secret = newSecret();
-    await tx
-      .update(invitations)
-      .set({ hashedSecrets: sql`array_append(${invitations.hashedSecrets}, ${hashSecret(secret)})` })
-      .where(eq(invitations.id, invitation.id));
-    return { secret, email, timeZone, scheduleId };
+    const secret = invitation && newSecret();
+    if (secret)
+      await tx
+        .update(invitations)
+        .set({ hashedSecrets: sql`array_append(${invitations.hashedSecrets}, ${hashSecret(secret)})` })
+        .where(eq(invitations.id, invitation.id));
+    return { id, scheduleId, email, timeZone, secret };
   });
 
 /** The player that a link is for, until the schedule begins. */
@@ -537,10 +557,8 @@ function withoutId(court: Court) {
   return rest;
 }
 
-/** What someone with the link sees, also without an account. It holds no ids and no email address. */
-export async function findInvite(db: Db, secret: string, now = new Date()) {
-  const player = await invitedPlayer(db, secret, now);
-  if (!player) return null;
+/** A schedule as this player sees it from outside the app. It holds no ids and no email address. */
+export async function detailsFor(db: Db, player: { id: string | null; scheduleId: string }) {
   // No account has an empty id, so nothing here is "mine".
   const [schedule] = await readSchedules(db, "", eq(schedules.id, player.scheduleId));
   if (!schedule) return null;
@@ -552,6 +570,12 @@ export async function findInvite(db: Db, secret: string, now = new Date()) {
     court: withoutId(schedule.court),
     players: schedule.players.map(({ id, name, status }) => ({ name, status, me: id === player.id })),
   };
+}
+
+/** What someone with the link sees, also without an account. */
+export async function findInvite(db: Db, secret: string, now = new Date()) {
+  const player = await invitedPlayer(db, secret, now);
+  return player && detailsFor(db, player);
 }
 
 export async function answerInvite(db: Db, secret: string, answer: Answer, now = new Date()) {
@@ -573,3 +597,119 @@ export async function connectInvitations(db: Db, userId: string, email: string) 
     .set({ playerId: userId })
     .where(and(isNull(confirmations.playerId), inArray(confirmations.id, forAddress)));
 }
+
+/* The link for a group */
+
+/** `links` for one schedule. A link adds nobody when a schedule has this many `players` on its list. */
+export const groupLinkLimits = { links: 20, players: 24 };
+
+/**
+ * One more link that lets anyone who has it join. The ones from before keep working, because the
+ * database holds only hashes, so nobody can see an old link again. Null when the schedule is not
+ * this person's.
+ */
+export const makeGroupLink = (db: Db, userId: string, scheduleId: string, timeZone: string) =>
+  db.transaction(async (tx) => {
+    const [schedule] = await tx.select().from(schedules).where(ownSchedule(userId, scheduleId)).for("update");
+    if (!schedule) return null;
+    if (await isOver(tx, scheduleId)) return { refused: "over" as const };
+    if (schedule.groupLinkHashes.length >= groupLinkLimits.links) return { refused: "links" as const };
+    const secret = newSecret();
+    await tx
+      .update(schedules)
+      .set({
+        groupLinkHashes: [...schedule.groupLinkHashes, hashSecret(secret)],
+        groupLinkTimeZone: timeZone,
+      })
+      .where(eq(schedules.id, scheduleId));
+    return { secret };
+  });
+
+/** All links of the schedule. Those who joined stay. */
+export const turnOffGroupLink = async (db: Db, userId: string, scheduleId: string) =>
+  changed(
+    await db
+      .update(schedules)
+      .set({ groupLinkHashes: [] })
+      .where(ownSchedule(userId, scheduleId))
+      .returning(),
+  );
+
+const withGroupLink = (secret: string, now: Date) =>
+  and(arrayContains(schedules.groupLinkHashes, [hashSecret(secret)]), gt(schedules.beginTimestamp, now));
+
+const onSchedule = (scheduleId: string, userId: string) =>
+  and(eq(confirmations.scheduleId, scheduleId), eq(confirmations.playerId, userId));
+
+/** What someone with the link sees, also without an account: only those who said yes. */
+export async function findGroupLink(db: Db, userId: string | null, secret: string, now = new Date()) {
+  const [schedule] = await db.select().from(schedules).where(withGroupLink(secret, now));
+  if (!schedule) return null;
+  if (userId && (await db.$count(confirmations, onSchedule(schedule.id, userId))))
+    return { kind: "player" as const, scheduleId: schedule.id };
+  const details = await detailsFor(db, { id: null, scheduleId: schedule.id });
+  if (!details) return null;
+  if (userId && schedule.groupLinkRemoved.includes(userId))
+    return { kind: "removed" as const, createdBy: details.createdBy };
+  const players = details.players.filter(({ status }) => status === "confirmed");
+  return { kind: "open" as const, ...details, players };
+}
+
+export type Joined =
+  | { scheduleId: string }
+  | { refused: "gone" | "removed" | "crowded" }
+  /** The creator typed this name for someone. Only the person who joins knows if it is them. */
+  | { sameName: string; createdBy: string };
+
+/** Two people who join one schedule take turns, so one person cannot get two places. */
+export const joinWithGroupLink = (
+  db: Db,
+  userId: string,
+  secret: string,
+  /** The answer when a player has the same name. */
+  is?: "same" | "other",
+  now = new Date(),
+): Promise<Joined> =>
+  db.transaction(async (tx) => {
+    const [schedule] = await tx.select().from(schedules).where(withGroupLink(secret, now)).for("update");
+    if (!schedule) return { refused: "gone" };
+    const scheduleId = schedule.id;
+    if (await answerSchedule(tx, userId, scheduleId, "confirmed")) return { scheduleId };
+    if (schedule.groupLinkRemoved.includes(userId)) return { refused: "removed" };
+
+    if (is !== "other") {
+      const [me] = await tx.select({ name: users.name }).from(users).where(eq(users.id, userId));
+      const onlyNames = await tx
+        .select({ id: confirmations.id, name: confirmations.guestName })
+        .from(confirmations)
+        .leftJoin(invitations, eq(invitations.confirmationId, confirmations.id))
+        .where(
+          and(
+            eq(confirmations.scheduleId, scheduleId),
+            isNull(confirmations.playerId),
+            isNull(invitations.id),
+          ),
+        )
+        .orderBy(confirmations.confirmedAt, confirmations.id);
+      const same = onlyNames.find(({ name }) => maybeSamePerson(name ?? "", me?.name ?? ""));
+      if (same && is === "same") {
+        // Keeps the place, because it was theirs.
+        await tx.update(confirmations).set({ playerId: userId }).where(eq(confirmations.id, same.id));
+        return { scheduleId };
+      }
+      if (same) {
+        const [creator] = await tx
+          .select({ name: users.name })
+          .from(users)
+          .where(eq(users.id, schedule.createdByUserId));
+        return { sameName: same.name ?? "", createdBy: creator?.name ?? "" };
+      }
+    }
+
+    if ((await tx.$count(confirmations, eq(confirmations.scheduleId, scheduleId))) >= groupLinkLimits.players)
+      return { refused: "crowded" };
+    await tx
+      .insert(confirmations)
+      .values({ scheduleId, playerId: userId, status: "confirmed", confirmedAt: clock });
+    return { scheduleId };
+  });

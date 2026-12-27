@@ -150,3 +150,12 @@ test("the invitations of the old app are kept apart, and new ones work", async (
   });
   expect(invited).toMatchObject({ email: "lee@example.com" });
 });
+
+test("an old schedule has no group link, and gets one that works", async () => {
+  const db = drizzle(client);
+  expect(await queries.findSchedule(db, "u-olive", "no-court")).toMatchObject({ groupLink: false });
+  expect(await queries.findGroupLink(db, null, "")).toBeNull();
+  const made = await queries.makeGroupLink(db, "u-olive", "no-court", "UTC");
+  if (!made || "refused" in made) throw new Error("Refused");
+  expect(await queries.joinWithGroupLink(db, "u-gus", made.secret)).toEqual({ scheduleId: "no-court" });
+});

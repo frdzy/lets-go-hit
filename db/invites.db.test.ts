@@ -272,7 +272,7 @@ test("the email about a place has its own link, and the first one still works", 
     await queries.removePlayer(db, olive, schedule, ana);
     const link = await queries.inviteMovedUp(db, lees.id);
     expect(link).toMatchObject({ email: "lee@example.com", timeZone });
-    for (const secret of [lees.secret, link!.secret]) {
+    for (const secret of [lees.secret, link!.secret!]) {
       const found = await queries.findInvite(db, secret);
       expect(found!.players.map(({ name, me }) => [name, me])).toEqual([
         ["Olive", false],
@@ -280,7 +280,7 @@ test("the email about a place has its own link, and the first one still works", 
         ["Gus", false],
       ]);
     }
-    expect(await queries.answerInvite(db, link!.secret, "declined")).toBe(true);
+    expect(await queries.answerInvite(db, link!.secret!, "declined")).toBe(true);
   }));
 
 test("emails about places have their own limit, and leave the invites alone", () =>
