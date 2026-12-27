@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import type { Db } from "../db/queries.ts";
+import * as queries from "../db/queries.ts";
 import { sessions, users, verifications } from "../db/schema.ts";
 import { withTestDb } from "../tests/test-db.ts";
 import { createAuth, isOpenPath } from "./create-auth.ts";
 
 const origin = "https://example.com";
 
-function setUp(db: Db) {
+function setUp(db: queries.Db) {
   const codes: Record<string, string> = {};
   const auth = createAuth({
     db,
@@ -59,6 +59,25 @@ test("a new address makes an account without a name", () =>
     const user = await whoIs(await signIn("new@example.com", codes["new@example.com"]!));
     expect(user).toMatchObject({ email: "new@example.com", name: "" });
     expect(user!.id).toMatch(/^[0-9a-f-]{36}$/);
+  }));
+
+test("a new account finds the schedules that its address was invited to", () =>
+  withTestDb(async (db) => {
+    const [olive] = await db.insert(users).values({ email: "olive@example.com", name: "Olive" }).returning();
+    await queries.addSchedule(db, olive!.id, { beginTimestamp: new Date("2100-01-01"), reservationId: null });
+    const [schedule] = await queries.listSchedules(db, olive!.id, "myUpcoming");
+    for (const name of ["new", "other"])
+      await queries.invite(db, olive!.id, schedule!.id, { name, email: `${name}@example.com` });
+
+    const { codes, askCode, signIn, whoIs } = setUp(db);
+    await askCode("New@example.com");
+    const user = await whoIs(await signIn("New@example.com", codes["new@example.com"]!));
+    const [found] = await queries.listSchedules(db, user!.id, "myUpcoming");
+    expect(found!.players.map(({ name, me }) => [name, me])).toEqual([
+      ["Olive", false],
+      ["new", true],
+      ["other", false],
+    ]);
   }));
 
 test("a code works once, only for its address, and is not readable in the database", () =>

@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { withDb } from "../db/client.ts";
 import { listUsers, type Db } from "../db/queries.ts";
 import { CODE_MINUTES, createAuth } from "./create-auth.ts";
-import { sendCodeByEmail } from "./email.ts";
+import { codeEmail, sendEmail, type EmailSettings } from "./email.ts";
 import { getEnv } from "./env.ts";
 import { isLocalHost } from "./local-host.ts";
 
@@ -13,23 +13,23 @@ const onLocalHost = () => isLocalHost(getRequestHeader("host") ?? null);
 /** Two locks: the setting, which a deploy turns off, and the address of the request. */
 const canUseSampleUsers = () => getEnv().DEV_SIGN_IN && onLocalHost();
 
+export function emailSettings(): EmailSettings {
+  const env = getEnv();
+  return { url: env.RESEND_URL, key: env.RESEND_API_KEY, from: env.EMAIL_FROM, local: canUseSampleUsers() };
+}
+
 type Auth = ReturnType<typeof createAuth>;
 
 /** One connection and one Better Auth for each piece of work, as in db/client.ts. */
 export function withAuth<T>(work: (auth: Auth, db: Db) => Promise<T>) {
-  const env = getEnv();
-  const local = canUseSampleUsers();
+  const settings = emailSettings();
   return withDb((db) =>
     work(
       createAuth({
         db,
         origin: new URL(getRequest().url).origin,
-        secret: env.SESSION_SECRET,
-        sendCode: (email, code) =>
-          sendCodeByEmail(
-            { url: env.RESEND_URL, key: env.RESEND_API_KEY, from: env.EMAIL_FROM },
-            { email, code, minutes: CODE_MINUTES, local },
-          ),
+        secret: getEnv().SESSION_SECRET,
+        sendCode: (email, code) => sendEmail(settings, { to: email, ...codeEmail(code, CODE_MINUTES) }),
       }),
       db,
     ),

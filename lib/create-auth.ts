@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
-import type { Db } from "../db/queries.ts";
+import { connectInvitations, type Db } from "../db/queries.ts";
 import { accounts, rateLimits, sessions, users, verifications } from "../db/schema.ts";
 import { log } from "./log.ts";
 
@@ -44,6 +44,10 @@ export const createAuth = ({ db, origin, secret, sendCode }: Options) =>
         rateLimit: rateLimits,
       },
     }),
+    databaseHooks: {
+      // Only the code by email makes an account, so the address is this person's.
+      user: { create: { after: ({ id, email }) => connectInvitations(db, id, email) } },
+    },
     session: { expiresIn: 90 * day, updateAge: day },
     advanced: {
       // Better Auth turns this check off in tests, which would then prove nothing.
