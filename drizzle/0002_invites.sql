@@ -1,3 +1,6 @@
+-- An unfinished invite feature of the RedwoodJS app left a table with this name in the live database.
+-- Keep it under another name. Its shape is different, and no code reads it.
+ALTER TABLE IF EXISTS "Invitation" RENAME TO "RedwoodInvitation";--> statement-breakpoint
 CREATE TABLE "Invitation" (
 	"id" text PRIMARY KEY NOT NULL,
 	"confirmationId" text NOT NULL,

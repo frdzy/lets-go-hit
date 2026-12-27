@@ -25,6 +25,22 @@ beforeAll(async () => {
   client = new Client({ connectionString: url.href });
   await client.connect();
   await client.query(readFileSync(join(import.meta.dirname, "../tests/fixtures/redwood-schema.sql"), "utf8"));
+  // An unfinished invite feature of the old app once changed the live database too.
+  await client.query(`
+    alter table "Confirmation"
+      alter "playerId" drop not null,
+      add "targetType" text not null default 'verified',
+      add "manualName" text,
+      add "createdTime" timestamp(3) not null default now();
+    create table "Invitation" (
+      id text primary key, email text not null default '', "emailSuccess" boolean not null default false,
+      "confirmationId" text not null, "hashedCode" text not null, "invitedByUserId" text not null,
+      "invitedTime" timestamp(3) not null
+    );
+    create unique index "Invitation_confirmationId_key" on "Invitation" ("confirmationId");
+    insert into "Invitation" values
+      ('old-invite', 'sam@example.com', true, 'c-2', 'hash', 'u-olive', '2025-04-12T10:00:00');
+  `);
   await client.query(`
     insert into "User" (id, email, name, "hashedPassword", salt) values
       ('u-olive', 'Olive@Example.com', 'Olive', 'hash', 'salt'),
@@ -86,4 +102,15 @@ test("passwords, passkeys and a row with a broken link stay in the database", as
   await expect(
     client.query(`insert into "Confirmation" values ('c-new', 'u-gone', 'confirmed', 'schedule')`),
   ).rejects.toThrow("foreign key");
+});
+
+test("the invitations of the old app are kept apart, and new ones work", async () => {
+  const { rows } = await client.query(`select id, email from "RedwoodInvitation"`);
+  expect(rows).toEqual([{ id: "old-invite", email: "sam@example.com" }]);
+  const invited = await queries.invite(drizzle(client), "u-olive", "schedule", {
+    name: "Lee",
+    email: "lee@example.com",
+    timeZone: "UTC",
+  });
+  expect(invited).toMatchObject({ email: "lee@example.com" });
 });
