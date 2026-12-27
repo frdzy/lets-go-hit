@@ -157,34 +157,19 @@ test("add a court and a session with a booking, change both, then delete all", a
   await expect(main(page).getByRole("link", { name: court })).toBeHidden();
 });
 
-/** Someone new, so no other test puts a session in their three weeks. */
-async function newPerson(page: Page, name: string) {
-  const email = `${unique(name)}@example.com`;
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Email me a code" }).click();
-  await page.getByLabel("Code").fill(await readCode(email));
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
-}
-
 test("a day in the weeks leads to a new session, then to that session in the list", async ({ page }) => {
-  await newPerson(page, "Wei");
-  await expect(page.getByText("No sessions yet")).toBeVisible();
+  await sampleUser(page, "Empty");
   const weeks = page.getByRole("table", { name: "The next three weeks" });
   await expect(weeks.getByRole("cell")).toHaveCount(21);
   await expect(weeks.locator('[aria-current="date"]')).toHaveCount(1);
 
-  // Six days from now is always in the three weeks.
-  const begin = await fieldValue(page, 6, "18:00");
-  const day = weeks.getByRole("cell").filter({ has: page.locator(`a[href$="day=${begin.slice(0, 10)}"]`) });
-  await day.getByRole("link").click();
+  // Both days are always in the three weeks. Each screen size has its own.
+  const begin = await fieldValue(page, test.info().project.name === "phone" ? 5 : 6, "18:00");
+  await weeks.locator(`a[href$="day=${begin.slice(0, 10)}"]`).click();
   await expect(page.getByLabel("Begin")).toHaveValue(begin);
   await page.getByLabel("Game").selectOption("Singles");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Wei (you): confirmed")).toBeVisible();
+  await expect(page.getByText("Empty (you): confirmed")).toBeVisible();
 
   // A second one on the same day, later, as a walk-on
   await page.getByRole("link", { name: "Calendar" }).click();
@@ -196,19 +181,25 @@ test("a day in the weeks leads to a new session, then to that session in the lis
   await page.getByRole("button", { name: "Save" }).click();
   await expect(main(page)).toContainText("Walk-on at Golden Gate Park");
 
+  const date = new Date(begin).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
   await page.getByRole("link", { name: "Calendar" }).click();
   const both = weeks.getByRole("link", {
-    name: "Needs a court, 1 of 2 players; Walk-on, 1 of 4 players",
+    name: `${date.split(",")[0]}: Needs a court, 1 of 2 players; Walk-on, 1 of 4 players`,
   });
   await expect(both).toBeVisible();
-  await expect(main(page).getByRole("listitem")).toHaveCount(2);
+  const list = main(page).getByRole("listitem").filter({ hasText: date });
+  await expect(list).toHaveCount(2);
   await both.click();
   await expect(page).toHaveURL(/#[0-9a-f-]{36}$/);
   await expect(both).toHaveAttribute("aria-current", "page");
   await fits(page);
 
   // Only the first one needs a court
-  await main(page).getByRole("link", { name: "Add court" }).click();
+  await list.getByRole("link", { name: "Add court" }).click();
   await expect(page.getByRole("heading", { name: "Edit session" })).toBeVisible();
   await page.getByRole("button", { name: "Booked" }).click();
   await page.getByLabel("Which court").selectOption("Made-up Tennis Club");
@@ -216,8 +207,8 @@ test("a day in the weeks leads to a new session, then to that session in the lis
   await page.getByRole("button", { name: "Save" }).click();
   await expect(main(page)).toContainText("Made-up Tennis Club until 7:30");
   await page.getByRole("link", { name: "Calendar" }).click();
-  await expect(main(page).getByRole("listitem").first()).toContainText("Made-up Tennis Club until 7:30");
-  await expect(main(page).getByRole("link", { name: "Add court" })).toBeHidden();
+  await expect(list.first()).toContainText("Made-up Tennis Club until 7:30");
+  await expect(list.getByRole("link", { name: "Add court" })).toBeHidden();
 });
 
 test("the calendar shows each kind of court, and who waits", async ({ page }) => {
@@ -466,6 +457,7 @@ test("past sessions and long lists fit the screen", async ({ page }) => {
   await page.getByRole("link", { name: "Past" }).click();
   await expect(page.getByRole("link", { name: "Past" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Upcoming" })).not.toHaveAttribute("aria-current");
+  await expect(main(page).getByRole("listitem")).toHaveCount(1);
   await expect(main(page).getByRole("listitem")).toContainText("Made-up Tennis Club");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();
