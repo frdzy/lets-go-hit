@@ -63,7 +63,7 @@ To see what was sent, open the preview's logs in Cloudflare, under Workers & Pag
 
 ## Next
 
-- [ ] Remove what is left of the RedwoodJS app in the database: the old columns in `"User"` and the table `"UserCredential"`.
+- [ ] Remove what is left of the RedwoodJS app in the database: the old columns in `"User"` and `"Confirmation"` and the tables `"UserCredential"` and `"RedwoodInvitation"`.
 - [ ] Put Hyperdrive between the Worker and Postgres. It keeps connections open, so a request does not wait for a new one. Create it with the direct address, and use its binding in `db/client.ts` in place of `DATABASE_URL`.
 - [ ] Limit the key of the Cloudflare build to one Worker, once Workers Builds takes such a key. Today the key can change every Worker in the account, with the live app, and code in any branch of this repository can use it. Only a separate Cloudflare account would prevent that, and it is too much work for what it protects now. So we accept this risk: only collaborators can push, and there are no real users yet. Decide again when either changes.
 - [ ] Tell the players when a schedule moves or is deleted. Today they see it only when they look.
