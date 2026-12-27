@@ -49,7 +49,7 @@ test("a new reservation gets a schedule, with its maker as a confirmed player", 
     expect(schedule).toMatchObject({ beginTimestamp: begin, mine: true, createdBy: "Olive" });
     expect(schedule!.reservation).toMatchObject({ court: "Made-up Park", beginTimestamp: begin });
     expect(schedule!.players).toContainEqual(
-      expect.objectContaining({ name: "Olive", me: true, confirmed: true }),
+      expect.objectContaining({ name: "Olive", me: true, status: "confirmed" }),
     );
   }));
 
@@ -58,9 +58,9 @@ test("the people on a schedule see it, its reservation and each other's names", 
     const { olive, gus, schedule, reservation } = await setUp(db);
     for (const person of [olive, gus]) {
       const found = await queries.findSchedule(db, person, schedule);
-      expect(found!.players.map(({ name, confirmed }) => [name, confirmed])).toEqual([
-        ["Gus", false],
-        ["Olive", true],
+      expect(found!.players.map(({ name, status }) => [name, status])).toEqual([
+        ["Olive", "confirmed"],
+        ["Gus", "invited"],
       ]);
       expect(await queries.listSchedules(db, person, "myUpcoming")).toEqual([found]);
       expect(await queries.findReservation(db, person, reservation)).toMatchObject({
@@ -114,7 +114,7 @@ test("a player and an outsider change and delete nothing", () =>
       ];
       expect(results).toEqual(results.map(() => false));
     }
-    expect(await queries.confirm(db, sam, schedule)).toBe(false);
+    expect(await queries.answerSchedule(db, sam, schedule, "confirmed")).toBe(false);
     expect(await everything(db)).toEqual(before);
   }));
 
@@ -142,15 +142,17 @@ test("the owner changes and deletes", () =>
     expect(await everything(db)).toEqual({ courts: [], reservations: [], schedules: [], confirmations: [] });
   }));
 
-test("a player confirms only for themselves", () =>
+test("a player answers only for themselves, and can change the answer", () =>
   withTestDb(async (db) => {
     const { olive, gus, schedule } = await setUp(db);
-    expect(await queries.confirm(db, olive, schedule)).toBe(true);
-    const gusIsIn = async () =>
-      (await queries.findSchedule(db, gus, schedule))!.players.find((player) => player.me)!.confirmed;
-    expect(await gusIsIn()).toBe(false);
-    expect(await queries.confirm(db, gus, schedule)).toBe(true);
-    expect(await gusIsIn()).toBe(true);
+    expect(await queries.answerSchedule(db, olive, schedule, "confirmed")).toBe(true);
+    const gusSaid = async () =>
+      (await queries.findSchedule(db, gus, schedule))!.players.find((player) => player.me)!.status;
+    expect(await gusSaid()).toBe("invited");
+    expect(await queries.answerSchedule(db, gus, schedule, "confirmed")).toBe(true);
+    expect(await gusSaid()).toBe("confirmed");
+    await queries.answerSchedule(db, gus, schedule, "declined");
+    expect(await gusSaid()).toBe("declined");
   }));
 
 test("nobody can attach another person's reservation to a schedule", () =>
