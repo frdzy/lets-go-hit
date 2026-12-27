@@ -14,6 +14,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as InvitesRouteImport } from './routes/invites'
+import { Route as JoinRouteImport } from './routes/join'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ReservationsRouteImport } from './routes/reservations'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -52,6 +53,11 @@ const HealthzRoute = HealthzRouteImport.update({
 const InvitesRoute = InvitesRouteImport.update({
   id: '/invites',
   path: '/invites',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -131,6 +137,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/invites': typeof InvitesRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/reservations': typeof ReservationsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/invites': typeof InvitesRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/reservations': typeof ReservationsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
   '/invites': typeof InvitesRoute
+  '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/reservations': typeof ReservationsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/healthz'
     | '/invites'
+    | '/join'
     | '/login'
     | '/reservations'
     | '/reset-password'
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/healthz'
     | '/invites'
+    | '/join'
     | '/login'
     | '/reservations'
     | '/reset-password'
@@ -239,6 +250,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/healthz'
     | '/invites'
+    | '/join'
     | '/login'
     | '/reservations'
     | '/reset-password'
@@ -261,6 +273,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HealthzRoute: typeof HealthzRoute
   InvitesRoute: typeof InvitesRoute
+  JoinRoute: typeof JoinRoute
   LoginRoute: typeof LoginRoute
   ReservationsRoute: typeof ReservationsRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -311,6 +324,13 @@ declare module '@tanstack/react-router' {
       path: '/invites'
       fullPath: '/invites'
       preLoaderRoute: typeof InvitesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -432,6 +452,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   HealthzRoute: HealthzRoute,
   InvitesRoute: InvitesRoute,
+  JoinRoute: JoinRoute,
   LoginRoute: LoginRoute,
   ReservationsRoute: ReservationsRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,

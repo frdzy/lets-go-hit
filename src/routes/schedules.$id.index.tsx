@@ -17,9 +17,8 @@ export const Route = createFileRoute("/schedules/$id/")({
 
 function Session() {
   const { withMyAnswer } = useChanges();
-  const { id, court, format, players, mine, beginTimestamp, endTimestamp, createdBy } = withMyAnswer(
-    Route.useLoaderData(),
-  );
+  const { id, court, format, players, mine, beginTimestamp, endTimestamp, createdBy, groupLink } =
+    withMyAnswer(Route.useLoaderData());
   // The creator deletes the session in place of saying no.
   const answers = answersFor(format, players).filter(({ answer }) => !mine || answer === "confirmed");
   const courtLine = <CourtLine court={court} begin={beginTimestamp} />;
@@ -32,7 +31,15 @@ function Session() {
           <AnswerForm id={id} answers={answers} />
         </div>
       )}
-      <Players scheduleId={id} format={format} players={players} mine={mine} />
+      <Players
+        scheduleId={id}
+        begin={beginTimestamp}
+        court={court}
+        format={format}
+        players={players}
+        mine={mine}
+        groupLink={groupLink}
+      />
       <Details
         rows={[
           [

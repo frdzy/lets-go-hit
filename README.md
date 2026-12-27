@@ -59,6 +59,8 @@ A preview sends real emails to any address, but Cloudflare Access lets only Fred
 4. Open the link in the email with the same browser. In another one, the sign-in of Access can drop the part after `#`, and the link then seems not to work. Tap "Join the waitlist".
 5. On the session, remove the name from step 2. The email about your new place arrives.
 
+To try the link for a group: tap "Invite a group" on a session and copy the link. Then sign out, open the link in the same browser, and join with your `+test` address.
+
 To see what was sent, open the preview's logs in Cloudflare, under Workers & Pages > lets-go-hit > Previews > the branch > Observability. Search for `invite.sent`, `invite.failed`, `moved_up.sent` or `moved_up.failed`. The logs hold no addresses. Resend shows if an email arrived.
 
 ## Next
@@ -66,5 +68,6 @@ To see what was sent, open the preview's logs in Cloudflare, under Workers & Pag
 - [ ] Remove what is left of the RedwoodJS app in the database: the old columns in `"User"` and `"Confirmation"` and the tables `"UserCredential"` and `"RedwoodInvitation"`.
 - [ ] Put Hyperdrive between the Worker and Postgres. It keeps connections open, so a request does not wait for a new one. Create it with the direct address, and use its binding in `db/client.ts` in place of `DATABASE_URL`.
 - [ ] Limit the key of the Cloudflare build to one Worker, once Workers Builds takes such a key. Today the key can change every Worker in the account, with the live app, and code in any branch of this repository can use it. Only a separate Cloudflare account would prevent that, and it is too much work for what it protects now. So we accept this risk: only collaborators can push, and there are no real users yet. Decide again when either changes.
+- [ ] Show a card with the time and the court when a group link is posted in a chat. It needs a public ID in the link, with the secret still after `#`. See the [design](docs/superpowers/specs/2026-12-27-group-link-design.md).
 - [ ] Tell the players when a session moves or is deleted. Today they see it only when they look.
 - [ ] Invite by phone. The button only shows "coming soon". To count who wants it, look for `invite.phone_wanted` in the logs.

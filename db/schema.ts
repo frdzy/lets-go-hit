@@ -77,11 +77,18 @@ export const schedules = pgTable(
     createdByUserId: userId().notNull(),
     /** With "either", it depends on who comes. */
     format: text().$type<Format>().notNull().default("either"),
+    /** One for each link that lets a group join. Empty when there is none. */
+    groupLinkHashes: text().array().notNull().default([]),
+    /** Of the person who made the link, for the times in emails to those who joined. */
+    groupLinkTimeZone: text(),
+    /** The accounts that the creator removed. They cannot join again with a link. */
+    groupLinkRemoved: text().array().notNull().default([]),
   },
   (table) => [
     index().on(table.createdByUserId),
     index().on(table.reservationId),
     index().on(table.walkOnCourtId),
+    index().using("gin", table.groupLinkHashes),
   ],
 );
 

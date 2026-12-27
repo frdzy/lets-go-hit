@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { statusText, type Format, type Player } from "../../lib/places.ts";
+import type { Shared } from "../../lib/share-text.ts";
 import {
   addConfirmedName,
   invitePlayer,
@@ -8,14 +9,24 @@ import {
   wantPhoneInvite,
 } from "../server/players.functions.ts";
 import { ActionForm } from "./action-form.tsx";
+import { GroupLink, InviteGroupButton, useGroupLink } from "./group-link.tsx";
 import { TimeZoneField } from "./time.tsx";
 import { button, Choices, List, nameOr, plainButton, SubmitButton, TextField } from "./ui.tsx";
 
 type Listed = Player & { id: string; invitation: { email: string; sent: boolean } | null };
-type Props = { scheduleId: string; format: Format; players: Listed[]; mine: boolean };
+type Props = {
+  scheduleId: string;
+  begin: Date;
+  court: Shared["court"];
+  format: Format;
+  players: Listed[];
+  mine: boolean;
+  /** True when a link lets a group join. */
+  groupLink: boolean;
+};
 
 /** Everyone in a session. Its creator can add and remove players here. */
-export const Players = ({ scheduleId, format, players, mine }: Props) => (
+export const Players = ({ scheduleId, format, players, mine, ...session }: Props) => (
   <section className="mb-8">
     <h2 className="mb-2 font-medium">Players</h2>
     <List>
@@ -53,7 +64,7 @@ export const Players = ({ scheduleId, format, players, mine }: Props) => (
         </li>
       ))}
     </List>
-    {mine && <AddPlayer scheduleId={scheduleId} />}
+    {mine && <Invites scheduleId={scheduleId} format={format} {...session} />}
   </section>
 );
 
@@ -64,7 +75,21 @@ const PlayerFields = ({ scheduleId, id }: { scheduleId: string; id: string }) =>
   </>
 );
 
-function AddPlayer({ scheduleId }: { scheduleId: string }) {
+function Invites({
+  scheduleId,
+  groupLink,
+  ...shared
+}: Pick<Props, "scheduleId" | "groupLink" | "begin" | "court" | "format">) {
+  const group = useGroupLink(scheduleId, groupLink);
+  return (
+    <>
+      {group.isOn && <GroupLink group={group} {...shared} />}
+      <AddPlayer scheduleId={scheduleId} group={group} />
+    </>
+  );
+}
+
+function AddPlayer({ scheduleId, group }: { scheduleId: string; group: ReturnType<typeof useGroupLink> }) {
   const [open, setOpen] = useState<"invite" | "name" | null>(null);
   const close = () => setOpen(null);
   if (!open)
@@ -73,6 +98,7 @@ function AddPlayer({ scheduleId }: { scheduleId: string }) {
         <button type="button" className={button} onClick={() => setOpen("invite")}>
           Invite a friend
         </button>
+        {!group.isOn && <InviteGroupButton group={group} />}
         <button type="button" className={plainButton} onClick={() => setOpen("name")}>
           Add confirmed name
         </button>
