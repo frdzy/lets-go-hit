@@ -7,13 +7,14 @@ import { createAuth, isOpenPath } from "./create-auth.ts";
 
 const origin = "https://example.com";
 
-function setUp(db: queries.Db) {
+function setUp(db: queries.Db, changes: Partial<Parameters<typeof createAuth>[0]> = {}) {
   const codes: Record<string, string> = {};
   const auth = createAuth({
     db,
     origin,
     secret: "a".repeat(32),
     sendCode: async (email, code) => void (codes[email] = code),
+    ...changes,
   });
   let visitor = 0;
   const post = (path: string, body: object, headers: Record<string, string> = {}) =>
@@ -112,6 +113,12 @@ test("an old code and the fourth guess are refused", () =>
     const wrong = right === "000000" ? "111111" : "000000";
     for (let i = 0; i < 3; i++) expect((await signIn("bo@example.com", wrong)).ok).toBe(false);
     expect((await signIn("bo@example.com", right)).ok).toBe(false);
+  }));
+
+test("an email that could not be sent is not called sent", () =>
+  withTestDb(async (db) => {
+    const { askCode } = setUp(db, { sendCode: () => Promise.reject(new Error("Resend answered 500")) });
+    expect((await askCode("ana@example.com")).status).toBe(502);
   }));
 
 test("one visitor cannot ask for many codes at once", () =>

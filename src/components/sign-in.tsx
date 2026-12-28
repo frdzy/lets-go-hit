@@ -1,4 +1,5 @@
 import { useState, type ReactNode, type SubmitEvent } from "react";
+import { hasCommonEnding } from "../../lib/email-ending.ts";
 import { Busy, Heading, link, SubmitButton, TextField } from "./ui.tsx";
 
 /** The two calls of lib/create-auth.ts. Gives the problem, or null when all went well. */
@@ -37,6 +38,9 @@ export function SignIn({
   children?: ReactNode;
 }) {
   const [email, setEmail] = useState("");
+  const [asked, setAsked] = useState(false);
+  /** The address that got a warning. The same one again goes through. */
+  const [doubted, setDoubted] = useState("");
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -46,18 +50,23 @@ export function SignIn({
     if (pending) return;
     const data = new FormData(event.currentTarget);
     setPending(true);
-    if (email) {
+    if (asked) {
       const otp = String(data.get("code")).replace(/\D/g, "");
       const problem = await call("sign-in/email-otp", { email, otp });
       setProblem(problem);
       if (!problem) return onSignedIn(name);
     } else {
       const address = String(data.get("email")).trim();
-      const problem = await call("email-otp/send-verification-otp", { email: address, type: "sign-in" });
+      const doubt = address !== doubted && !hasCommonEnding(address);
+      if (doubt) setDoubted(address);
+      const problem = doubt
+        ? "Double check your spelling. Submit again if you’re sure."
+        : await call("email-otp/send-verification-otp", { email: address, type: "sign-in" });
       setProblem(problem);
       if (!problem) {
         setName(String(data.get("name") ?? ""));
         setEmail(address);
+        setAsked(true);
       }
     }
     setPending(false);
@@ -65,11 +74,14 @@ export function SignIn({
 
   return (
     <>
-      {headings && <Heading title={email ? "Enter your code" : "Sign in"} />}
+      {headings && <Heading title={asked ? "Enter your code" : "Sign in"} />}
       <form method="post" onSubmit={send} className="space-y-4">
-        {email ? (
+        {asked ? (
           <>
-            <p className="break-words">We sent a code to {email}.</p>
+            <p className="break-words">
+              If the email {email} exists, we sent a code. If you don’t receive it in 2 minutes, double check
+              your spelling.
+            </p>
             <TextField
               key="code"
               label="Code"
@@ -94,20 +106,28 @@ export function SignIn({
                 required
               />
             )}
-            <TextField key="email" label="Email" name="email" type="email" autoComplete="email" required />
+            <TextField
+              key="email"
+              label="Email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              defaultValue={email}
+              required
+            />
           </>
         )}
         {problem && <p role="alert">{problem}</p>}
         <Busy value={pending}>
-          <SubmitButton>{email ? submit : "Email me a code"}</SubmitButton>
+          <SubmitButton>{asked ? submit : "Email me a code"}</SubmitButton>
         </Busy>
-        {email && (
+        {asked && (
           <button
             type="button"
             disabled={pending}
             className={`${link} ml-4`}
             onClick={() => {
-              setEmail("");
+              setAsked(false);
               setProblem(null);
             }}
           >
@@ -115,7 +135,7 @@ export function SignIn({
           </button>
         )}
       </form>
-      {!email && children}
+      {!asked && children}
     </>
   );
 }

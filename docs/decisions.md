@@ -33,3 +33,7 @@ A link in a chat can be forwarded, so it does not show who plays. Someone who is
 ## 2026-12-27: One calendar, where a session and its booking keep their own times
 
 The end of a session is a target and may be empty, because people play longer when the court is free. The end of a booking is a hard limit. So a reservation stays its own record, but it no longer has a page: it is part of a session and goes with it. See [the design](superpowers/specs/2026-12-26-calendar-design.md).
+
+## 2026-12-28: An odd ending of an address gets a warning, not a refusal
+
+Someone who types `.ccom` can fix it right away, in place of a wait for a code that cannot come. The page compares the ending with a short list, so it asks no server. The list is not complete, so the same address goes through the second time. The cost: a slip before the dot, such as `gmial.com`, gets no warning. The message after it asks people to check their spelling. The app cannot skip addresses it does not know, because the first code makes the account.

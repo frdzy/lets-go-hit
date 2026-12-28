@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { connectInvitations, type Db } from "../db/queries.ts";
@@ -22,8 +23,10 @@ type Options = {
  * Sign-in with a code by email. A new address makes a new account.
  * A person from the RedwoodJS app gets their old account, because the address is the same.
  */
-export const createAuth = ({ db, origin, secret, sendCode }: Options) =>
-  betterAuth({
+export const createAuth = ({ db, origin, secret, sendCode }: Options) => {
+  /** Better Auth logs a failed send, but still answers that all went well. */
+  const notSent = new WeakSet<Request>();
+  return betterAuth({
     baseURL: origin,
     secret,
     telemetry: { enabled: false },
@@ -66,18 +69,31 @@ export const createAuth = ({ db, origin, secret, sendCode }: Options) =>
         "/sign-in/email-otp": { window: 60, max: 10 },
       },
     },
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.request && notSent.has(ctx.request))
+          throw new APIError("BAD_GATEWAY", { code: "NOT_SENT", message: "The email was not sent." });
+      }),
+    },
     plugins: [
       emailOTP({
         expiresIn: CODE_MINUTES * 60,
         storeOTP: "hashed",
-        async sendVerificationOTP({ email, otp, type }) {
-          if (type === "sign-in") await sendCode(email, otp);
+        async sendVerificationOTP({ email, otp, type }, ctx) {
+          if (type !== "sign-in") return;
+          try {
+            await sendCode(email, otp);
+          } catch (error) {
+            if (ctx?.request) notSent.add(ctx.request);
+            throw error;
+          }
         },
       }),
       // Must stay last.
       tanstackStartCookies(),
     ],
   });
+};
 
 /** Better Auth offers much more, such as passwords. Only these answer to the browser. */
 const openPaths = ["/api/auth/email-otp/send-verification-otp", "/api/auth/sign-in/email-otp"];
