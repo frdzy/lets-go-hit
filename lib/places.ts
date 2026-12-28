@@ -9,7 +9,16 @@ export const formatName: Record<Format, string> = {
 };
 
 export type Status = "confirmed" | "declined" | "invited";
-export type Player = { name: string; me: boolean; status: Status };
+export type Player = {
+  name: string;
+  me: boolean;
+  status: Status;
+  /** Joined with the link of a team, and needs a yes from the maker of the session or the captain. */
+  waits?: boolean;
+};
+
+/** Someone who is in, but not known to the team yet. They hold their place meanwhile. */
+export const needsYes = ({ status, waits }: Player) => !!waits && status === "confirmed";
 
 const nameOr = (name: string) => name || "Unnamed";
 
