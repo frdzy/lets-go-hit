@@ -43,6 +43,13 @@
       "when": 1798436223320,
       "tag": "0005_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798480942471,
+      "tag": "0006_drop_redwood_leftovers",
+      "breakpoints": true
     }
   ]
 }

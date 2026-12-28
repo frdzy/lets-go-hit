@@ -130,19 +130,30 @@ test("email addresses get small letters, unless two accounts would get the same 
   ]);
 });
 
-test("passwords, passkeys and a row with a broken link stay in the database", async () => {
+test("nothing of the old app is left: the tables are those of a new database", async () => {
+  const columns = `
+    select table_name, column_name, data_type, is_nullable, column_default
+    from information_schema.columns where table_schema = 'public' order by table_name, column_name`;
+  const fresh = new Client({ connectionString: process.env.TEST_DATABASE_URL });
+  await fresh.connect();
+  const expected = (await fresh.query(columns)).rows;
+  await fresh.end();
+  expect(expected.length).toBeGreaterThan(0);
+  expect((await client.query(columns)).rows).toEqual(expected);
+});
+
+test("every account and player stays, also a player whose account is gone", async () => {
   const count = async (query: string) => (await client.query(query)).rowCount;
-  expect(await count(`select from "User" where "hashedPassword" = 'hash' and salt = 'salt'`)).toBe(4);
-  expect(await count(`select from "UserCredential"`)).toBe(1);
+  expect(await count(`select from "User"`)).toBe(4);
+  // Six from the old app, and one for the reservation that had no schedule.
+  expect(await count(`select from "Confirmation"`)).toBe(7);
   expect(await count(`select from "Confirmation" where id = 'c-broken'`)).toBe(1);
   await expect(
     client.query(`insert into "Confirmation" values ('c-new', 'u-gone', 'confirmed', 'schedule')`),
   ).rejects.toThrow("foreign key");
 });
 
-test("the invitations of the old app are kept apart, and new ones work", async () => {
-  const { rows } = await client.query(`select id, email from "RedwoodInvitation"`);
-  expect(rows).toEqual([{ id: "old-invite", email: "sam@example.com" }]);
+test("a new invitation works where the old app had its own", async () => {
   const invited = await queries.invite(drizzle(client), "u-olive", "schedule", {
     name: "Lee",
     email: "lee@example.com",
