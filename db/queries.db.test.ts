@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
+import { withAnswer } from "../lib/places.ts";
 import { withTestDb } from "../tests/test-db.ts";
 import * as queries from "./queries.ts";
 import { confirmations, courtLocations, reservations, schedules, users } from "./schema.ts";
@@ -69,6 +70,31 @@ test("the people on a schedule see it, its court and each other's names", () =>
         ["Gus", "invited"],
       ]);
       expect(await queries.listSchedules(db, person, "myUpcoming")).toEqual([found]);
+    }
+  }));
+
+test("the page shows an answer in the order that the server gives after it", () =>
+  withTestDb(async (db) => {
+    const { olive, gus, schedule } = await setUp(db);
+    await queries.addConfirmedName(db, olive, schedule, "Zed");
+    await db.insert(confirmations).values([
+      { scheduleId: schedule, guestName: "Ana", status: "invited" },
+      { scheduleId: schedule, guestName: "Zoe", status: "declined" },
+    ]);
+    const read = async () => (await queries.findSchedule(db, gus, schedule))!.players;
+    const list = (players: Awaited<ReturnType<typeof read>>) =>
+      players.map(({ name, status }) => [name, status]);
+    for (const answer of ["declined", "confirmed", "declined"] as const) {
+      const atOnce = list(withAnswer(await read(), answer));
+      await queries.answerSchedule(db, gus, schedule, answer);
+      expect(list(await read())).toEqual(atOnce);
+      expect(atOnce).toEqual([
+        ["Olive", "confirmed"],
+        ["Zed", "confirmed"],
+        ["Gus", answer],
+        ["Ana", "invited"],
+        ["Zoe", "declined"],
+      ]);
     }
   }));
 
