@@ -100,6 +100,44 @@ test("a new person signs in with a code and gives a name", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
+test("a mistyped email is easy to fix", async ({ page }) => {
+  const name = unique("typo");
+  await page.goto("/login");
+  const field = page.getByLabel("Email");
+  const send = page.getByRole("button", { name: "Email me a code" });
+
+  const warning = "Double check your spelling. Submit again if you’re sure.";
+  await field.fill(`${name}@example.ccom`);
+  await send.click();
+  await expect(page.getByRole("alert")).toHaveText(warning);
+  await expect(field).toHaveValue(`${name}@example.ccom`);
+
+  // Another address gets its own warning. The same one again is what the person means.
+  await field.fill(`${name}@example.tennis`);
+  await send.click();
+  await expect(page.getByRole("alert")).toHaveText(warning);
+  await send.click();
+  await page.getByLabel("Code").fill(await readCode(`${name}@example.tennis`));
+  await page.getByRole("button", { name: "Start again" }).click();
+
+  await field.fill(`${name}x@example.com`);
+  await send.click();
+  await expect(
+    page.getByText(
+      `If the email ${name}x@example.com exists, we sent a code. If you don’t receive it in 2 minutes, double check your spelling.`,
+    ),
+  ).toBeVisible();
+  await fits(page);
+
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(field).toHaveValue(`${name}x@example.com`);
+  await field.fill(`${name}@example.com`);
+  await send.click();
+  await page.getByLabel("Code").fill(await readCode(`${name}@example.com`));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "What is your name?" })).toBeVisible();
+});
+
 /** The value of a date field on this day from now, in the time zone of the browser. */
 const fieldValue = (page: Page, days: number, time: string) =>
   page.evaluate(
