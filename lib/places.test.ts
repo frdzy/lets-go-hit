@@ -72,6 +72,15 @@ test("an answer goes to the end, so it takes nobody's place", () => {
   expect(arrange("singles", withAnswer(confirmed, "declined")).playing).toEqual([fred, alice]);
 });
 
+test("an answer puts the person after those who are in, and before the others", () => {
+  const olive = player("Olive");
+  const zoe = player("Zoe", "invited");
+  const names = (players: Player[]) => players.map(({ name }) => name);
+  const inPlace = [olive, player("Fred", "confirmed", true), zoe];
+  expect(names(withAnswer(inPlace, "declined"))).toEqual(["Olive", "Fred", "Zoe"]);
+  expect(names(withAnswer([olive, you, zoe], "confirmed"))).toEqual(["Olive", "Lee", "Zoe"]);
+});
+
 test("someone who cannot make it has no place", () => {
   expect(texts("singles", [fred, player("Olive", "declined")])).toEqual(["Fred", "TBD"]);
 });

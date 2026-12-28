@@ -11,6 +11,7 @@ import {
   wantPhoneInvite,
 } from "../server/players.functions.ts";
 import { ActionForm } from "./action-form.tsx";
+import { MyAnswer } from "./answer-form.tsx";
 import { GroupLink, InviteGroupButton, useGroupLink } from "./group-link.tsx";
 import { TimeZoneField } from "./time.tsx";
 import { button, Choices, List, nameOr, plainButton, SubmitButton, TextField } from "./ui.tsx";
@@ -59,6 +60,7 @@ export const Players = ({ scheduleId, format, players, mine, captain, namesHidde
                 </div>
               )}
             </div>
+            {player.me && <MyAnswer id={scheduleId} format={format} players={players} mine={mine} />}
             {isNewGuest(player) && (mine || captain) && (
               <div className="flex flex-wrap gap-2">
                 {player.canAdd && (

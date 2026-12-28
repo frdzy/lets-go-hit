@@ -423,6 +423,31 @@ test("someone with an account has the invite in their list", async ({ page, brow
   await expect(friend.getByRole("button", { name: "I’m in" })).toBeVisible();
 });
 
+test("an answer puts your row at once where it stays", async ({ page, browser }) => {
+  await newSession(page, "Doubles");
+  await inviteFriend(page, "Gus", "gus@example.com");
+  await inviteFriend(page, "Zoe", `${unique("zoe")}@example.com`);
+
+  const friend = await anotherPerson(browser);
+  await sampleUser(friend, "Gus");
+  await friend.goto(page.url());
+  const rows = main(friend).getByRole("listitem").filter({ hasText: ": " });
+  const answers = [
+    ["Can’t make it", "can’t make it"],
+    ["I’m in", "confirmed"],
+    ["Can’t make it", "can’t make it"],
+  ] as const;
+  for (const [button, status] of answers) {
+    const inOrder = [/^Empty: confirmed/, new RegExp(`^Gus \\(you\\): ${status}`), /^Zoe: invited/];
+    const letGo = await hold(friend, "POST");
+    await rows.filter({ hasText: "(you)" }).getByRole("button", { name: button }).click();
+    // Before the server has it, and after
+    await expect(rows).toHaveText(inOrder);
+    await letGo("go");
+    await reloadUntil(friend, () => expect(rows).toHaveText(inOrder, { timeout: 1000 }));
+  }
+});
+
 /** Empty makes a link for a group on the open session. */
 async function groupLink(page: Page) {
   await page.getByRole("button", { name: "Invite a group" }).click();

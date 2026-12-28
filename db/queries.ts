@@ -251,6 +251,8 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
     )
     .orderBy(
       sql`${confirmations.status} is distinct from 'confirmed'`,
+      // Then the person who asks. `withAnswer` in lib/places.ts gives this order before the server answers.
+      sql`${confirmations.status} is distinct from 'confirmed' and ${confirmations.playerId} is distinct from ${userId}`,
       sql`${confirmations.confirmedAt} asc nulls first`,
       sql`coalesce(${confirmations.guestName}, ${users.name})`,
       confirmations.id,

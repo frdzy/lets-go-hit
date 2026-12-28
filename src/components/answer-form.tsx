@@ -1,4 +1,4 @@
-import type { answersFor } from "../../lib/places.ts";
+import { answersFor, type Format, type Player } from "../../lib/places.ts";
 import { answerSchedule } from "../server/schedules.functions.ts";
 import { ActionForm } from "./action-form.tsx";
 import { button, plainButton, SubmitButton } from "./ui.tsx";
@@ -17,3 +17,26 @@ export const AnswerForm = ({ id, answers }: { id: string; answers: ReturnType<ty
       <SubmitButton className={answer === "confirmed" ? button : plainButton}>{label}</SubmitButton>
     </ActionForm>
   ));
+
+/** The same in the person's own row, on the page of a session. */
+export function MyAnswer({
+  id,
+  format,
+  players,
+  mine,
+}: {
+  id: string;
+  format: Format;
+  players: Player[];
+  mine: boolean;
+}) {
+  // The creator deletes the session in place of saying no.
+  const answers = answersFor(format, players).filter(({ answer }) => !mine || answer === "confirmed");
+  return (
+    answers.length > 0 && (
+      <div className="flex flex-wrap gap-2">
+        <AnswerForm id={id} answers={answers} />
+      </div>
+    )
+  );
+}

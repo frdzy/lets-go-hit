@@ -79,11 +79,20 @@ export function placesText(format: Format, players: Player[]) {
   return `${formatName[court.format]}: ${names.join(", ")}`;
 }
 
-/** The players as they are after this person's answer, before the server has it. */
+/**
+ * The players as they are after this person's answer, before the server has it. In the order that the
+ * server gives too (`readSchedules` in db/queries.ts), or a row would move again when its answer comes:
+ * those who are in, then this person, then the others.
+ */
 export function withAnswer<T extends Player>(players: T[], answer: Answer): T[] {
   const me = players.find((player) => player.me);
   if (!me || me.status === answer) return players;
-  return [...players.filter((player) => !player.me), { ...me, status: answer }];
+  const others = players.filter((player) => !player.me);
+  return [
+    ...others.filter(({ status }) => status === "confirmed"),
+    { ...me, status: answer },
+    ...others.filter(({ status }) => status !== "confirmed"),
+  ];
 }
 
 /** As in "invited you to play doubles". */

@@ -1,6 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { answersFor } from "../../lib/places.ts";
-import { AnswerForm } from "../components/answer-form.tsx";
 import { useChanges } from "../components/changes.tsx";
 import { CourtLine } from "../components/court-line.tsx";
 import { Court } from "../components/court.tsx";
@@ -31,18 +29,11 @@ function Session() {
     createdBy,
     groupLink,
   } = withMyAnswer(Route.useLoaderData());
-  // The creator deletes the session in place of saying no.
-  const answers = answersFor(format, players).filter(({ answer }) => !mine || answer === "confirmed");
   const courtLine = <CourtLine court={court} begin={beginTimestamp} />;
   return (
     <>
       <Heading title={<Time at={beginTimestamp} until={endTimestamp} />} />
       <Court kind={court.kind} format={format} players={players} />
-      {answers.length > 0 && (
-        <div className="mb-8 flex flex-wrap gap-2">
-          <AnswerForm id={id} answers={answers} />
-        </div>
-      )}
       <Players
         scheduleId={id}
         begin={beginTimestamp}
