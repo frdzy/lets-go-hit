@@ -3,6 +3,7 @@ import {
   answersFor,
   arrange,
   markOf,
+  needsYes,
   places,
   placesText,
   statusText,
@@ -105,12 +106,14 @@ test("a list says who waits, and in which order", () => {
   ]);
 });
 
-test("a list says who still needs a yes, as long as they are in", () => {
+test("a guest needs a yes as long as they are in, and their status does not say so", () => {
   const waiting = { ...gus, waits: true };
   const players = [fred, waiting, { ...sam, waits: true }];
-  expect(statusText("doubles", players, waiting)).toBe("confirmed, waits for a yes");
-  expect(statusText("singles", players, players[2]!)).toBe("number 1 on the waitlist, waits for a yes");
+  expect(players.map(needsYes)).toEqual([false, true, true]);
+  expect(statusText("doubles", players, waiting)).toBe("confirmed");
+  expect(statusText("singles", players, players[2]!)).toBe("number 1 on the waitlist");
   const out = { ...waiting, status: "declined" as const };
+  expect(needsYes(out)).toBe(false);
   expect(statusText("singles", [fred, out], out)).toBe("can’t make it");
 });
 

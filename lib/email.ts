@@ -98,11 +98,11 @@ export function waitsEmail(
 ) {
   const who = plainOr(name, "A player");
   return {
-    subject: `${who} waits for your yes`,
+    subject: `${who} joined your session as a guest`,
     text: [
       `${who} said yes to your session for ${plainOr(team, "your team")} on ${timeIn(timeZone, beginTimestamp)}, but is not on the team.`,
-      "They have a place in line, and see no names until you say yes.",
-      `Say yes or no here:\n${link}`,
+      "They have a place in line, but can’t see who plays.",
+      `Show them the names, or remove them:\n${link}`,
     ].join("\n\n"),
   };
 }

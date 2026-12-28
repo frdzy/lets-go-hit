@@ -65,8 +65,8 @@ test("someone new with the link sees the team, the time and what is taken, but n
         format: "singles",
         court: { kind: "needed" },
         players: [
-          { name: "Taken", status: "confirmed", me: false },
-          { name: "Taken", status: "confirmed", me: false },
+          { name: "Player", status: "confirmed", me: false },
+          { name: "Player", status: "confirmed", me: false },
         ],
       });
       expect(JSON.stringify(seen)).not.toMatch(/Olive|Ana/);
@@ -105,9 +105,9 @@ test("someone new is in line from their own yes, and sees no names until someone
       expect(seen).toMatchObject({ namesHidden: true, createdBy: "Aces", groupLink: false });
       // Gus holds the second place, although Cap needs no yes.
       expect(seen!.players.map(({ name, me, waits }) => [name, me, waits])).toEqual([
-        ["Taken", false, false],
+        ["Player", false, false],
         ["Gus", true, true],
-        ["Taken", false, false],
+        ["Player", false, false],
       ]);
       expect(JSON.stringify(seen)).not.toMatch(/Olive|Cap/);
     }

@@ -115,11 +115,8 @@ export function answersFor(format: Format, players: Player[]): { answer: Answer;
 /** What a list says about a player, such as "Gus (invited)". */
 export function statusText<T extends Player>(format: Format, players: T[], player: T) {
   const place = arrange(format, players).waiting.indexOf(player);
-  const text =
-    place >= 0
-      ? `number ${place + 1} on the waitlist`
-      : { confirmed: "confirmed", invited: "invited", declined: "can’t make it" }[player.status];
-  return needsYes(player) ? `${text}, waits for a yes` : text;
+  if (place >= 0) return `number ${place + 1} on the waitlist`;
+  return { confirmed: "confirmed", invited: "invited", declined: "can’t make it" }[player.status];
 }
 
 export type CourtKind = "needed" | "booked" | "walkOn";

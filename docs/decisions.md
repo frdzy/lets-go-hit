@@ -28,7 +28,7 @@ Everyone in a group has the same link, so it can open the session but cannot say
 
 ## 2026-12-28: In a session of a team, someone new sees no names until a yes
 
-A link in a chat can be forwarded, so it does not show who plays. Someone who is not on the team is in line from their own yes, and the captain or the one who made the session says yes or no. That yes is for one session, and only the captain adds people to the team. The cost: someone new holds a place until the answer. See [the design](superpowers/specs/2026-12-28-team-invites-design.md).
+A link in a chat can be forwarded, so it does not show who plays. Someone who is not on the team is in line from their own yes, and the captain or the one who made the session says yes or no. That yes ("Show names") is for one session, and only the captain adds people to the team. The guest has nothing to do meanwhile, so their page does not say that they wait. It says why the names are missing, and who can add them. The cost: someone new holds a place until the answer. See [the design](superpowers/specs/2026-12-28-team-invites-design.md).
 
 ## 2026-12-27: One calendar, where a session and its booking keep their own times
 

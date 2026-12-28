@@ -182,7 +182,7 @@ const courtOf = (
 type Seen = { name: string; status: Status; me: boolean };
 
 /** In place of a name, for someone who may not see it. */
-const taken = "Taken";
+const hiddenName = "Player";
 
 /**
  * What someone who still needs a yes sees: which places are taken, but not by whom. Those who did not
@@ -299,7 +299,7 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
         groupLink: mine && groupLink,
         players: namesHidden
           ? withoutNames(all).map((each, index) =>
-              each.me ? each : { ...each, id: `${taken} ${index}`, name: taken, waits: false },
+              each.me ? each : { ...each, id: `${hiddenName} ${index}`, name: hiddenName, waits: false },
             )
           : all,
       };
@@ -676,7 +676,11 @@ export async function detailsFor(
     format,
     court: withoutId(court),
     namesHidden,
-    players: players.map(({ name, status, me }) => ({ name: namesHidden && !me ? taken : name, status, me })),
+    players: players.map(({ name, status, me }) => ({
+      name: namesHidden && !me ? hiddenName : name,
+      status,
+      me,
+    })),
   };
 }
 

@@ -526,7 +526,7 @@ test("a group joins with one link: someone new, then someone with an account", a
   await expect(visitor.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
 });
 
-test("someone new to a team waits for a yes before they see names", async ({ page, browser }) => {
+test("a guest of a team sees no names until someone shows them", async ({ page, browser }) => {
   const team = unique("Aces");
   const name = unique("Nia");
   const email = `${name}@example.com`;
@@ -560,7 +560,7 @@ test("someone new to a team waits for a yes before they see names", async ({ pag
   await friend.goto(link);
   await expect(friend.getByRole("heading", { name: `${team} is looking for players` })).toBeVisible();
   const places = friend.getByRole("region", { name: "Doubles" }).getByRole("listitem");
-  await expect(places).toHaveText(["Taken", "TBD", "TBD", "Maybe you?"]);
+  await expect(places).toHaveText(["Player", "TBD", "TBD", "Maybe you?"]);
   await expect(friend.getByText("Empty")).toBeHidden();
   await friend.getByRole("button", { name: "I’m in" }).click();
   await friend.getByLabel("Name").fill(name);
@@ -568,26 +568,29 @@ test("someone new to a team waits for a yes before they see names", async ({ pag
   await friend.getByRole("button", { name: "Email me a code" }).click();
   await friend.getByLabel("Code").fill(await readCode(email));
   await friend.getByRole("button", { name: "I’m in" }).click();
-  await expect(friend.getByText(`${name} (you): confirmed, waits for a yes`)).toBeVisible();
-  await expect(places).toHaveText(["Taken", name, "TBD", "TBD"]);
+  await expect(friend.getByText(`${name} (you): confirmed`, { exact: true })).toBeVisible();
+  await expect(places).toHaveText(["Player", name, "TBD", "TBD"]);
+  const hidden = "1 other player. Only the team sees names. On the team? Ask the captain to add you.";
+  await expect(friend.getByRole("listitem").filter({ hasText: hidden })).toBeVisible();
   await expect(friend.getByText("Empty")).toBeHidden();
   await fits(friend);
 
-  // The one who made the session gets an email, and says yes
+  // The one who made the session gets an email, and adds them to the team
   await readMail("empty@example.com", new RegExp(`${name} said yes to your session for ${team}`));
   await page.goto(teamPage);
-  await expect(page.getByRole("heading", { name: "Waiting for a yes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New guests" })).toBeVisible();
   await page.goto(address);
-  const waiting = page.getByRole("listitem").filter({ hasText: `${name}: confirmed, waits for a yes` });
-  await expect(waiting.getByRole("button", { name: "Yes", exact: true })).toBeVisible();
+  const waiting = page.getByRole("listitem").filter({ hasText: `${name}, guest: confirmed` });
+  await expect(waiting.getByRole("button", { name: "Show names" })).toBeVisible();
   await fits(page);
-  await waiting.getByRole("button", { name: "Yes, and add to the team" }).click();
+  await waiting.getByRole("button", { name: "Add to the team" }).click();
   await expect(page.getByText(`${name}: confirmed`, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Yes", exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show names" })).toBeHidden();
   await friend.reload();
   await expect(friend.getByText("Empty: confirmed")).toBeVisible();
+  await expect(friend.getByText("Only the team sees names")).toBeHidden();
 
-  // On the team, the next link shows the names at once. Someone else hears no.
+  // On the team, the next link shows the names at once. Someone else is removed.
   const next = await teamSession();
   await friend.goto("/teams");
   await expect(friend.getByRole("link", { name: team })).toBeVisible();
@@ -597,10 +600,11 @@ test("someone new to a team waits for a yes before they see names", async ({ pag
   await sampleUser(gus, "Gus");
   await gus.goto(next);
   await gus.getByRole("button", { name: "I’m in" }).click();
-  await expect(gus.getByText("Gus (you): confirmed, waits for a yes")).toBeVisible();
+  await expect(gus.getByText("Gus (you): confirmed", { exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "No", exact: true }).click();
-  await expect(page.getByText("Gus: confirmed")).toBeHidden();
+  const guest = page.getByRole("listitem").filter({ hasText: "Gus, guest: confirmed" });
+  await guest.getByRole("button", { name: "Remove" }).click();
+  await expect(guest).toBeHidden();
   await gus.goto("/");
   await gus.goto(next);
   await expect(gus.getByRole("heading", { name: "You can’t join with this link" })).toBeVisible();

@@ -232,8 +232,8 @@ sequenceDiagram
 1. Join page sends the secret to the live app. The person is not on the team, so the live app answers with which places are taken, without names, and with the name of the team in place of Fred's.
 2. The person joins as above. Live app saves them in line in the live database, as someone who waits for a yes.
 3. When nobody else waits, live app asks Resend to send Fred an email. If it fails, live app writes that to its log, and the pages still show who waits.
-4. Fred or the captain of the team presses "Yes". Live app checks that it is one of them, then saves the yes. The place in line does not change.
-5. The page of the session now shows the names to that person. When the captain pressed "Yes, and add to the team", they also see them in the next session.
+4. Fred or the captain of the team presses "Show names". Live app checks that it is one of them, then saves the yes. The place in line does not change.
+5. The page of the session now shows the names to that person. When the captain pressed "Add to the team", they also see them in the next session.
 
 Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access, Invite page
 

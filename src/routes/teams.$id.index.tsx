@@ -20,7 +20,7 @@ function Team() {
       </Heading>
       {waiting.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-2 font-medium">Waiting for a yes</h2>
+          <h2 className="mb-2 font-medium">New guests</h2>
           <List>
             {waiting.map(({ scheduleId, beginTimestamp, names }) => (
               <li key={scheduleId} className="py-3 break-words">

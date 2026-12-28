@@ -42,7 +42,7 @@ In: first to say yes play      In: first to say yes play             (B)
 | State | What the player sees | Goes to |
 | --- | --- | --- |
 | Has the link | Time, court, which places are taken. The team's name in place of the organizer's. | On the team: In. New: In, waits for a yes. |
-| In, waits for a yes | The same, and their own place or number on the waitlist | Yes: In. No: off the session. Can change the answer, and still waits after it. |
+| In, waits for a yes | The same, their own place or number on the waitlist, and why the names are missing | Yes: In. No: off the session. Can change the answer, and still waits after it. |
 | In | The names | Can't make it, and back. The organizer can remove them. |
 | Off the session | The link says that they can't join | |
 
@@ -53,7 +53,8 @@ A person on the team never waits, and sees the names as soon as they open the li
 - **Teams**, a new tab: the teams that you are on, and "New team". Its maker is the captain.
 - **A team:** its members, and "New session". The captain also sees who waits for a yes in which session, can remove a member, and can change the name.
 - **A session** gets "Team" in its form, for people who are on one.
-- **Next to someone who waits:** "Yes", "Yes, and add to the team" (captain) and "No". Next to someone who is in, but not on the team, the captain has "Add to the team".
+- **What a guest sees:** the other players are "Player" on the court. The list has the guest's own row, and "2 other players. Only the team sees names. On the team? Ask the captain to add you." It does not say that they wait, because they have nothing to do.
+- **Next to a guest who waits:** "Add to the team" (captain), "Show names" (a yes for this session) and "Remove" (a no). Next to someone who is in, but not on the team, the captain has "Add to the team".
 
 ## The data
 

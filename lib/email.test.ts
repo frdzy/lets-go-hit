@@ -82,12 +82,12 @@ ${link}`,
 test("the maker of a team session learns who waits, without a link from a name", () => {
   const waits = { name: "Gus", team: "Aces", beginTimestamp: details.beginTimestamp };
   expect(waitsEmail(waits, "America/New_York", "https://example.com/schedules/1")).toEqual({
-    subject: "Gus waits for your yes",
+    subject: "Gus joined your session as a guest",
     text: `Gus said yes to your session for Aces on Tue, Dec 29, 6:00 PM EST, but is not on the team.
 
-They have a place in line, and see no names until you say yes.
+They have a place in line, but can’t see who plays.
 
-Say yes or no here:
+Show them the names, or remove them:
 https://example.com/schedules/1`,
   });
   const spam = { ...waits, name: "spam.example", team: "www.spam.example" };
