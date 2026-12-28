@@ -34,6 +34,10 @@ A link in a chat can be forwarded, so it does not show who plays. Someone who is
 
 The end of a session is a target and may be empty, because people play longer when the court is free. The end of a booking is a hard limit. So a reservation stays its own record, but it no longer has a page: it is part of a session and goes with it. See [the design](superpowers/specs/2026-12-26-calendar-design.md).
 
+## 2026-12-27: Our server's clock decides who was first
+
+Someone who answers without signal says yes when their answer reaches us, not when they tapped. Everyone else saw their place in the meantime, and one clock keeps it true, also between the website and any other way to answer, such as WhatsApp. A time that comes with an answer is only for logs. The cost: a slow delivery can lose someone a place by a second. An answer that is delivered twice counts once. See [the research](whatsapp-research.md).
+
 ## 2026-12-28: The page of a session opens from the week
 
 People come from the calendar, so the page begins with the same week and the same small court, and that day opens into the time, the place and the players. The answer stays at the bottom of the screen and the way back at the top. The names are in one line, because names on a large court made it look like a table. What only the organizer needs is one press away. Both pages are one column of the same width at every size, because the time looked lost on a wide page. The cost: a large screen shows no more than a phone, and the other pages are one press further away. Buttons are black, so nothing else looks like one. See [the design](superpowers/specs/2026-12-28-session-page-design.md).
