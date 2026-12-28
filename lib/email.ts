@@ -89,3 +89,20 @@ export function movedUpEmail(details: InviteDetails, timeZone: string, link: str
     ].join("\n\n"),
   };
 }
+
+/** For the maker of a team session, about the first person who waits for a yes. */
+export function waitsEmail(
+  { name, team, beginTimestamp }: { name: string; team: string; beginTimestamp: Date },
+  timeZone: string,
+  link: string,
+) {
+  const who = plainOr(name, "A player");
+  return {
+    subject: `${who} joined your session as a guest`,
+    text: [
+      `${who} said yes to your session for ${plainOr(team, "your team")} on ${timeIn(timeZone, beginTimestamp)}, but is not on the team.`,
+      "They have a place in line, but can’t see who plays.",
+      `Show them the names, or remove them:\n${link}`,
+    ].join("\n\n"),
+  };
+}

@@ -38,6 +38,7 @@ test("a guest answers with the link, and can change the answer", () =>
     const { olive, schedule } = await setUp(db);
     const { secret } = await inviteOne(db, olive, schedule);
     expect(await queries.findInvite(db, secret)).toEqual({
+      namesHidden: false,
       beginTimestamp: begin,
       createdBy: "Olive",
       format: "either",

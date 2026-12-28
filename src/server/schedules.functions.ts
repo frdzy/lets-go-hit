@@ -6,9 +6,9 @@ import * as queries from "../../db/queries.ts";
 import { currentUser, requireUser } from "../../lib/auth.ts";
 import { log } from "../../lib/log.ts";
 import { tellingMovedUp } from "./moved-up.server.ts";
-import { form, format, found, id, optionalTime, time, type Refused } from "./form.ts";
+import { form, format, found, id, optionalId, optionalTime, time, type Refused } from "./form.ts";
 
-const base = z.object({ beginTimestamp: time, endTimestamp: optionalTime, format });
+const base = z.object({ beginTimestamp: time, endTimestamp: optionalTime, format, teamId: optionalId });
 const input = z.discriminatedUnion("court", [
   base.extend({ court: z.literal("needed") }),
   base.extend({ court: z.literal("walkOn"), courtLocationId: id }),
@@ -41,6 +41,7 @@ const toSchedule = (data: z.output<typeof input>): queries.ScheduleInput => ({
   endTimestamp: data.endTimestamp,
   format: data.format,
   court: courtOf(data),
+  teamId: data.teamId,
 });
 
 /** The page of the session, where its maker adds the other players. */
@@ -70,8 +71,8 @@ export const addSchedule = createServerFn({ method: "POST" })
     const user = await requireUser();
     const refused = problemWith(data);
     if (refused) return refused;
-    const id = await withDb((db) => queries.addSchedule(db, user.id, toSchedule(data)));
-    log.info("schedule.added", { scheduleId: id, court: data.court });
+    const id = found(await withDb((db) => queries.addSchedule(db, user.id, toSchedule(data))));
+    log.info("schedule.added", { scheduleId: id, court: data.court, team: !!data.teamId });
     throw open(id);
   });
 
