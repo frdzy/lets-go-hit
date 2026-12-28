@@ -12,9 +12,7 @@ import {
 import type { Format } from "../lib/places.ts";
 
 /**
- * The first six tables come from the RedwoodJS app and keep its names, so its data stays as it is.
- * A database from that app also has "UserCredential" and, in "User", the columns hashedPassword,
- * salt, resetToken, resetTokenExpiresAt and webAuthnChallenge. This app does not read them.
+ * The first five tables come from the RedwoodJS app and keep its names, so its data stays as it is.
  */
 
 const id = () =>
