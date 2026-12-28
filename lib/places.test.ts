@@ -96,6 +96,15 @@ test("a list says who waits, and in which order", () => {
   ]);
 });
 
+test("a list says who still needs a yes, as long as they are in", () => {
+  const waiting = { ...gus, waits: true };
+  const players = [fred, waiting, { ...sam, waits: true }];
+  expect(statusText("doubles", players, waiting)).toBe("confirmed, waits for a yes");
+  expect(statusText("singles", players, players[2]!)).toBe("number 1 on the waitlist, waits for a yes");
+  const out = { ...waiting, status: "declined" as const };
+  expect(statusText("singles", [fred, out], out)).toBe("can’t make it");
+});
+
 test("the small court says who plays, who waits and what the court is", () => {
   const yes = (...names: string[]) =>
     names.map((name) => ({ name, me: false, status: "confirmed" as const }));

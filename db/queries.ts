@@ -27,6 +27,8 @@ import {
   inviteEmails,
   reservations,
   schedules,
+  teamMembers,
+  teams,
   users,
 } from "./schema.ts";
 
@@ -42,6 +44,10 @@ import {
  *   Only the creator of the schedule sees the email address.
  * - A group link: whoever has it sees its schedule, without ids, and joins with an account. Only the
  *   creator makes it, turns it off and sees that there is one.
+ * - A team: its members see it, and make schedules for it. Only its captain changes it, and sees all
+ *   its schedules.
+ * - A schedule of a team: someone who is not on the team sees no names, also after joining with the
+ *   link, until the creator or the captain says yes. That yes is for one schedule.
  *
  * Every query takes the database first, so tests can pass a transaction, and then the person who asks.
  * A change returns false when the record does not exist or is not that person's.
@@ -56,8 +62,17 @@ const player = (db: Db, userId: string) =>
       .where(and(eq(confirmations.scheduleId, schedules.id), eq(confirmations.playerId, userId))),
   );
 
+/** The captain of the team that a schedule is for. */
+const captain = (db: Db, userId: string) =>
+  exists(
+    db
+      .select({ one: sql`1` })
+      .from(teams)
+      .where(and(eq(teams.id, schedules.teamId), eq(teams.captainId, userId))),
+  );
+
 const canSeeSchedule = (db: Db, userId: string) =>
-  or(eq(schedules.createdByUserId, userId), player(db, userId));
+  or(eq(schedules.createdByUserId, userId), player(db, userId), captain(db, userId));
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -136,6 +151,7 @@ export type ScheduleInput = {
   endTimestamp?: Date | null;
   format?: Format;
   court: CourtChoice;
+  teamId?: string | null;
 };
 export type ScheduleFilter = "myUpcoming" | "myPast";
 
@@ -163,6 +179,18 @@ const courtOf = (
 ): Court =>
   booked ? { kind: "booked", ...booked } : walkOn ? { kind: "walkOn", ...walkOn } : { kind: "needed" };
 
+type Seen = { name: string; status: Status; me: boolean };
+
+/** In place of a name, for someone who may not see it. */
+const taken = "Taken";
+
+/**
+ * What someone who still needs a yes sees: which places are taken, but not by whom. Those who did not
+ * say yes are left out, because they take no place.
+ */
+const withoutNames = <P extends Seen>(players: P[]) =>
+  players.filter(({ me, status }) => me || status === "confirmed");
+
 /** Whoever can see a schedule can see its reservation too, so this needs only one check. */
 async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
   const rows = await db
@@ -177,12 +205,15 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       reservation: { beginTimestamp: reservations.beginTimestamp, endTimestamp: reservations.endTimestamp },
       booked: { id: courtLocations.id, name: courtLocations.name },
       walkOn: { id: walkOnCourts.id, name: walkOnCourts.name },
+      team: { id: teams.id, name: teams.name },
+      captainId: teams.captainId,
     })
     .from(schedules)
     .innerJoin(creators, eq(creators.id, schedules.createdByUserId))
     .leftJoin(reservations, eq(reservations.id, schedules.reservationId))
     .leftJoin(courtLocations, eq(courtLocations.id, reservations.courtLocationId))
     .leftJoin(walkOnCourts, eq(walkOnCourts.id, schedules.walkOnCourtId))
+    .leftJoin(teams, eq(teams.id, schedules.teamId))
     .where(which)
     .orderBy(asc(schedules.beginTimestamp), schedules.id);
 
@@ -197,8 +228,15 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       status: confirmations.status,
       email: invitations.email,
       sent: invitations.sent,
+      waits: confirmations.waitsForYes,
+      onTeam: isNotNull(teamMembers.id).mapWith(Boolean),
     })
     .from(confirmations)
+    .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
+    .leftJoin(
+      teamMembers,
+      and(eq(teamMembers.teamId, schedules.teamId), eq(teamMembers.userId, confirmations.playerId)),
+    )
     .leftJoin(users, eq(users.id, confirmations.playerId))
     .leftJoin(invitations, eq(invitations.confirmationId, confirmations.id))
     .where(
@@ -218,24 +256,53 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       confirmations.id,
     );
 
-  return rows.map(({ createdByUserId, reservation, booked, walkOn, groupLink, ...schedule }) => {
-    const mine = createdByUserId === userId;
-    return {
-      ...schedule,
-      court: courtOf(reservation && booked && { ...booked, ...reservation }, walkOn),
-      mine,
-      groupLink: mine && groupLink,
-      players: players
+  return rows.map(
+    ({
+      createdByUserId,
+      createdBy,
+      reservation,
+      booked,
+      walkOn,
+      groupLink,
+      team,
+      captainId,
+      ...schedule
+    }) => {
+      const mine = createdByUserId === userId;
+      const captain = captainId === userId;
+      const all = players
         .filter((each) => each.scheduleId === schedule.id)
-        .map(({ id, playerId, accountName, guestName, status, email, sent }) => ({
+        .map(({ id, playerId, accountName, guestName, status, email, sent, waits, onTeam }) => ({
           id,
           name: nameOf(guestName, accountName, statusOf(status)),
           me: playerId !== null && playerId === userId,
           status: statusOf(status),
           invitation: mine && email !== null ? { email, sent: sent ?? false } : null,
-        })),
-    };
-  });
+          waits,
+          /**
+           * True when this person, as the captain, can add the player to the team. Not before the
+           * player's answer, because it would tell which addresses have an account.
+           */
+          canAdd: captain && playerId !== null && !onTeam && statusOf(status) !== "invited",
+        }));
+      const namesHidden = !mine && !captain && all.some(({ me, waits }) => me && waits);
+      return {
+        ...schedule,
+        createdBy: namesHidden && team ? team.name : createdBy,
+        court: courtOf(reservation && booked && { ...booked, ...reservation }, walkOn),
+        mine,
+        captain,
+        team,
+        namesHidden,
+        groupLink: mine && groupLink,
+        players: namesHidden
+          ? withoutNames(all).map((each, index) =>
+              each.me ? each : { ...each, id: `${taken} ${index}`, name: taken, waits: false },
+            )
+          : all,
+      };
+    },
+  );
 }
 
 /**
@@ -280,9 +347,16 @@ async function dropUnused(db: Db, userId: string, reservationId: string | null) 
     .where(and(eq(reservations.id, reservationId), eq(reservations.byUserId, userId)));
 }
 
-/** Its maker is the first player. Gives the id of the new schedule. */
-export const addSchedule = (db: Db, userId: string, { court, ...input }: ScheduleInput) =>
-  db.transaction(async (tx) => {
+/** Its maker is the first player. Gives the id of the new schedule, or null when the team is not theirs. */
+export function addSchedule(
+  db: Db,
+  userId: string,
+  input: ScheduleInput & { teamId?: null },
+): Promise<string>;
+export function addSchedule(db: Db, userId: string, input: ScheduleInput): Promise<string | null>;
+export function addSchedule(db: Db, userId: string, { court, ...input }: ScheduleInput) {
+  return db.transaction(async (tx) => {
+    if (input.teamId && !(await isOnTeam(tx, userId, input.teamId))) return null;
     const [schedule] = await tx
       .insert(schedules)
       .values({ ...input, ...(await saveCourt(tx, userId, court)), createdByUserId: userId })
@@ -292,6 +366,7 @@ export const addSchedule = (db: Db, userId: string, { court, ...input }: Schedul
       .values({ scheduleId: schedule!.id, playerId: userId, status: "confirmed", confirmedAt: clock });
     return schedule!.id;
   });
+}
 
 const ownSchedule = (userId: string, id: string) =>
   and(eq(schedules.id, id), eq(schedules.createdByUserId, userId));
@@ -305,6 +380,11 @@ export const updateSchedule = (
   db.transaction(async (tx) => {
     const [before] = await tx.select().from(schedules).where(ownSchedule(userId, id)).for("update");
     if (!before) return false;
+    const { teamId = before.teamId } = input;
+    if (teamId && teamId !== before.teamId && !(await isOnTeam(tx, userId, teamId))) return false;
+    // Without a team, whoever has the link sees the names.
+    if (!teamId)
+      await tx.update(confirmations).set({ waitsForYes: false }).where(eq(confirmations.scheduleId, id));
     const places = await saveCourt(tx, userId, court, before.reservationId);
     await tx
       .update(schedules)
@@ -374,13 +454,22 @@ export async function addConfirmedName(db: Db, userId: string, scheduleId: strin
   return true;
 }
 
-/** Any player except the creator. They can no longer use their link, or join with a group link. */
+const leadsSchedule = async (db: Db, userId: string, id: string) =>
+  (await db.$count(schedules, and(eq(schedules.id, id), captain(db, userId)))) > 0;
+
+/**
+ * Any player except the creator. They can no longer use their link, or join with a group link.
+ * The captain of the team removes only someone who waits for a yes, so that is a no.
+ */
 export async function removePlayer(db: Db, userId: string, scheduleId: string, id: string) {
-  if (!(await ownsSchedule(db, userId, scheduleId))) return false;
+  const owns = await ownsSchedule(db, userId, scheduleId);
+  if (!owns && !(await leadsSchedule(db, userId, scheduleId))) return false;
   const player = and(
     eq(confirmations.id, id),
     eq(confirmations.scheduleId, scheduleId),
-    or(isNull(confirmations.playerId), ne(confirmations.playerId, userId)),
+    owns
+      ? or(isNull(confirmations.playerId), ne(confirmations.playerId, userId))
+      : eq(confirmations.waitsForYes, true),
   );
   const [gone] = await db.delete(confirmations).where(player).returning();
   if (gone?.playerId)
@@ -397,7 +486,9 @@ export async function removePlayer(db: Db, userId: string, scheduleId: string, i
 
 /** Anyone can make an account, and the app sends these emails to people who did not ask for them. */
 export const inviteLimits = { perDay: 20, perAddress: 3 };
-type EmailKind = "invite" | "movedUp";
+/** To the creator of a schedule, about people who wait for a yes. */
+export const waitsEmailsPerSession = 10;
+type EmailKind = "invite" | "movedUp" | "waits";
 export type Refusal = "duplicate" | "limit" | "addressLimit" | "over";
 export type Invited = { refused: Refusal } | { id: string; secret: string; email: string };
 
@@ -426,7 +517,8 @@ async function countEmail(
   const byThem = and(eq(inviteEmails.byUserId, userId), today, ofKind);
   if ((await db.$count(inviteEmails, byThem)) >= inviteLimits.perDay) return "limit";
   const same = and(eq(inviteEmails.scheduleId, scheduleId), eq(inviteEmails.email, email), ofKind);
-  if ((await db.$count(inviteEmails, same)) >= inviteLimits.perAddress) return "addressLimit";
+  const perAddress = kind === "waits" ? waitsEmailsPerSession : inviteLimits.perAddress;
+  if ((await db.$count(inviteEmails, same)) >= perAddress) return "addressLimit";
   await db.insert(inviteEmails).values({ byUserId: userId, scheduleId, email, kind });
   return null;
 }
@@ -558,17 +650,31 @@ function withoutId(court: Court) {
 }
 
 /** A schedule as this player sees it from outside the app. It holds no ids and no email address. */
-export async function detailsFor(db: Db, player: { id: string | null; scheduleId: string }) {
+export async function detailsFor(
+  db: Db,
+  /** `isNew` is someone who is not on the team of the schedule, if it has one. */
+  player: { id: string | null; scheduleId: string; isNew?: boolean },
+) {
   // No account has an empty id, so nothing here is "mine".
   const [schedule] = await readSchedules(db, "", eq(schedules.id, player.scheduleId));
   if (!schedule) return null;
+  const { beginTimestamp, endTimestamp, format, court, team, createdBy } = schedule;
+  const all = schedule.players.map(({ id, name, status, waits }) => ({
+    name,
+    status,
+    me: id === player.id,
+    waits,
+  }));
+  const namesHidden = team !== null && (player.isNew || all.some(({ me, waits }) => me && waits));
+  const players = namesHidden ? withoutNames(all) : all;
   return {
-    beginTimestamp: schedule.beginTimestamp,
-    createdBy: schedule.createdBy,
-    endTimestamp: schedule.endTimestamp,
-    format: schedule.format,
-    court: withoutId(schedule.court),
-    players: schedule.players.map(({ id, name, status }) => ({ name, status, me: id === player.id })),
+    beginTimestamp,
+    createdBy: namesHidden ? team.name : createdBy,
+    endTimestamp,
+    format,
+    court: withoutId(court),
+    namesHidden,
+    players: players.map(({ name, status, me }) => ({ name: namesHidden && !me ? taken : name, status, me })),
   };
 }
 
@@ -652,7 +758,8 @@ export async function findGroupLink(db: Db, userId: string | null, secret: strin
   if (!schedule) return null;
   if (userId && (await db.$count(confirmations, onSchedule(schedule.id, userId))))
     return { kind: "player" as const, scheduleId: schedule.id };
-  const details = await detailsFor(db, { id: null, scheduleId: schedule.id });
+  const isNew = !(userId && schedule.teamId && (await isOnTeam(db, userId, schedule.teamId)));
+  const details = await detailsFor(db, { id: null, scheduleId: schedule.id, isNew });
   if (!details) return null;
   if (userId && schedule.groupLinkRemoved.includes(userId))
     return { kind: "removed" as const, createdBy: details.createdBy };
@@ -661,7 +768,8 @@ export async function findGroupLink(db: Db, userId: string | null, secret: strin
 }
 
 export type Joined =
-  | { scheduleId: string }
+  /** `firstToWait` when this person now waits for a yes, and nobody did before. */
+  | { scheduleId: string; firstToWait?: true }
   | { refused: "gone" | "removed" | "crowded" }
   /** The creator typed this name for someone. Only the person who joins knows if it is them. */
   | { sameName: string; createdBy: string };
@@ -682,7 +790,9 @@ export const joinWithGroupLink = (
     if (await answerSchedule(tx, userId, scheduleId, "confirmed")) return { scheduleId };
     if (schedule.groupLinkRemoved.includes(userId)) return { refused: "removed" };
 
-    if (is !== "other") {
+    // Someone new sees no names, so do not ask about one either.
+    const waitsForYes = !!schedule.teamId && !(await isOnTeam(tx, userId, schedule.teamId));
+    if (is !== "other" && !waitsForYes) {
       const [me] = await tx.select({ name: users.name }).from(users).where(eq(users.id, userId));
       const onlyNames = await tx
         .select({ id: confirmations.id, name: confirmations.guestName })
@@ -713,8 +823,161 @@ export const joinWithGroupLink = (
 
     if ((await tx.$count(confirmations, eq(confirmations.scheduleId, scheduleId))) >= groupLinkLimits.players)
       return { refused: "crowded" };
+    const waiting = and(
+      eq(confirmations.scheduleId, scheduleId),
+      eq(confirmations.waitsForYes, true),
+      eq(confirmations.status, "confirmed"),
+    );
+    const firstToWait = waitsForYes && (await tx.$count(confirmations, waiting)) === 0;
     await tx
       .insert(confirmations)
-      .values({ scheduleId, playerId: userId, status: "confirmed", confirmedAt: clock });
-    return { scheduleId };
+      .values({ scheduleId, playerId: userId, status: "confirmed", confirmedAt: clock, waitsForYes });
+    return firstToWait ? { scheduleId, firstToWait } : { scheduleId };
+  });
+
+/* Teams */
+
+const isOnTeam = async (db: Db, userId: string, teamId: string) =>
+  (await db.$count(teamMembers, and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)))) > 0;
+
+const ownTeam = (userId: string, id: string) => and(eq(teams.id, id), eq(teams.captainId, userId));
+
+/** Its maker is the captain. Gives the id of the new team. */
+export const addTeam = (db: Db, userId: string, name: string) =>
+  db.transaction(async (tx) => {
+    const [team] = await tx.insert(teams).values({ name, captainId: userId }).returning({ id: teams.id });
+    await tx.insert(teamMembers).values({ teamId: team!.id, userId });
+    return team!.id;
+  });
+
+export const renameTeam = async (db: Db, userId: string, id: string, name: string) =>
+  changed(await db.update(teams).set({ name }).where(ownTeam(userId, id)).returning());
+
+/** The teams that a person is on. */
+export async function listTeams(db: Db, userId: string) {
+  const rows = await db
+    .select({ id: teams.id, name: teams.name, captainId: teams.captainId })
+    .from(teams)
+    .innerJoin(teamMembers, and(eq(teamMembers.teamId, teams.id), eq(teamMembers.userId, userId)))
+    .orderBy(asc(teams.name), teams.id);
+  return rows.map(({ captainId, ...team }) => ({ ...team, mine: captainId === userId }));
+}
+
+/** For someone on the team. Only the captain sees who waits for a yes, in the sessions to come. */
+export async function findTeam(db: Db, userId: string, id: string, now = new Date()) {
+  const team = (await listTeams(db, userId)).find((team) => team.id === id);
+  if (!team) return null;
+  const members = await db
+    .select({ id: teamMembers.id, name: users.name, captain: sql<boolean>`${users.id} = ${teams.captainId}` })
+    .from(teamMembers)
+    .innerJoin(teams, eq(teams.id, teamMembers.teamId))
+    .innerJoin(users, eq(users.id, teamMembers.userId))
+    .where(eq(teamMembers.teamId, id))
+    .orderBy(asc(users.name), teamMembers.id);
+  const waiting = team.mine
+    ? await db
+        .select({
+          scheduleId: schedules.id,
+          beginTimestamp: schedules.beginTimestamp,
+          names: sql<string[]>`array_agg(${users.name} order by ${confirmations.confirmedAt})`,
+        })
+        .from(schedules)
+        .innerJoin(confirmations, eq(confirmations.scheduleId, schedules.id))
+        .innerJoin(users, eq(users.id, confirmations.playerId))
+        .where(
+          and(
+            eq(schedules.teamId, id),
+            gt(schedules.beginTimestamp, now),
+            eq(confirmations.waitsForYes, true),
+            eq(confirmations.status, "confirmed"),
+          ),
+        )
+        .groupBy(schedules.id)
+        .orderBy(asc(schedules.beginTimestamp), schedules.id)
+    : [];
+  return { ...team, members, waiting };
+}
+
+/** The captain stays. Someone who is removed keeps the sessions that they are in. */
+export async function removeMember(db: Db, userId: string, teamId: string, id: string) {
+  if (!(await db.$count(teams, ownTeam(userId, teamId)))) return false;
+  const member = and(eq(teamMembers.id, id), eq(teamMembers.teamId, teamId), ne(teamMembers.userId, userId));
+  return changed(await db.delete(teamMembers).where(member).returning());
+}
+
+/**
+ * The yes of the creator or the captain, for one schedule. The place does not change, because the
+ * person has been in line since their own yes. Only the captain can add them to the team with it.
+ */
+export const sayYes = (
+  db: Db,
+  userId: string,
+  scheduleId: string,
+  id: string,
+  toTeam: boolean,
+): Promise<boolean> =>
+  db.transaction(async (tx) => {
+    if (toTeam) return addToTeam(tx, userId, scheduleId, id);
+    if (!(await ownsSchedule(tx, userId, scheduleId)) && !(await leadsSchedule(tx, userId, scheduleId)))
+      return false;
+    return changed(
+      await tx
+        .update(confirmations)
+        .set({ waitsForYes: false })
+        .where(and(eq(confirmations.id, id), eq(confirmations.scheduleId, scheduleId)))
+        .returning(),
+    );
+  });
+
+/** Someone on the team needs no yes, so this ends the wait in all its schedules. */
+export const addToTeam = (db: Db, userId: string, scheduleId: string, id: string): Promise<boolean> =>
+  db.transaction(async (tx) => {
+    const [player] = await tx
+      .select({ userId: confirmations.playerId, teamId: schedules.teamId })
+      .from(confirmations)
+      .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
+      .where(
+        and(
+          eq(confirmations.id, id),
+          eq(schedules.id, scheduleId),
+          inArray(confirmations.status, ["confirmed", "declined"]),
+          captain(tx, userId),
+        ),
+      );
+    if (!player?.userId || !player.teamId) return false;
+    await tx
+      .insert(teamMembers)
+      .values({ teamId: player.teamId, userId: player.userId })
+      .onConflictDoNothing();
+    const ofTeam = tx.select({ id: schedules.id }).from(schedules).where(eq(schedules.teamId, player.teamId));
+    await tx
+      .update(confirmations)
+      .set({ waitsForYes: false })
+      .where(and(eq(confirmations.playerId, player.userId), inArray(confirmations.scheduleId, ofTeam)));
+    return true;
+  });
+
+/** Where to tell the creator that this person waits for a yes. Null when it is one email too many. */
+export const noteWaiting = (db: Db, scheduleId: string, userId: string) =>
+  db.transaction(async (tx) => {
+    const [found] = await tx
+      .select({
+        by: schedules.createdByUserId,
+        email: creators.email,
+        timeZone: schedules.groupLinkTimeZone,
+        beginTimestamp: schedules.beginTimestamp,
+        name: users.name,
+        team: teams.name,
+      })
+      .from(confirmations)
+      .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
+      .innerJoin(teams, eq(teams.id, schedules.teamId))
+      .innerJoin(creators, eq(creators.id, schedules.createdByUserId))
+      .innerJoin(users, eq(users.id, confirmations.playerId))
+      .where(and(eq(schedules.id, scheduleId), eq(confirmations.playerId, userId)));
+    if (!found) return null;
+    const { by, timeZone, ...rest } = found;
+    await waitForTurn(tx, by);
+    if (await countEmail(tx, by, scheduleId, rest.email, "waits")) return null;
+    return { ...rest, timeZone: timeZone ?? "UTC" };
   });

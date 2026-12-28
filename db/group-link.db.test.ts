@@ -47,6 +47,7 @@ test("someone with the link sees who plays, and no id, address or person who has
     const secret = await makeLink(db, olive, schedule);
     expect(await queries.findGroupLink(db, null, secret)).toEqual({
       kind: "open",
+      namesHidden: false,
       beginTimestamp: begin,
       endTimestamp: null,
       createdBy: "Olive",

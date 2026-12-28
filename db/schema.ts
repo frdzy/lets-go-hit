@@ -64,6 +64,33 @@ export const reservations = pgTable(
   (table) => [index().on(table.byUserId), index().on(table.courtLocationId)],
 );
 
+/** People who play together. Its captain is a member too. */
+export const teams = pgTable(
+  "Team",
+  {
+    id: id(),
+    name: text().notNull(),
+    captainId: userId().notNull(),
+    createdAt: now(),
+  },
+  (table) => [index().on(table.captainId)],
+);
+
+export const teamMembers = pgTable(
+  "TeamMember",
+  {
+    id: id(),
+    teamId: text()
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: now(),
+  },
+  (table) => [uniqueIndex().on(table.teamId, table.userId), index().on(table.userId)],
+);
+
 export const schedules = pgTable(
   "Schedule",
   {
@@ -83,8 +110,11 @@ export const schedules = pgTable(
     groupLinkTimeZone: text(),
     /** The accounts that the creator removed. They cannot join again with a link. */
     groupLinkRemoved: text().array().notNull().default([]),
+    /** With a team, someone who is not on it sees no names until the creator or the captain says yes. */
+    teamId: text().references(() => teams.id),
   },
   (table) => [
+    index().on(table.teamId),
     index().on(table.createdByUserId),
     index().on(table.reservationId),
     index().on(table.walkOnCourtId),
@@ -104,6 +134,11 @@ export const confirmations = pgTable(
     status: text(),
     /** The first to confirm get the places. Empty for those from before, who come first. */
     confirmedAt: timestamp({ withTimezone: true }),
+    /**
+     * Joined with the link of a team, and nobody has said yes to this person yet. It is apart from
+     * `status`, because they are in line from their own yes on.
+     */
+    waitsForYes: boolean().notNull().default(false),
     scheduleId: text()
       .notNull()
       .references(() => schedules.id, { onDelete: "cascade" }),
@@ -143,7 +178,7 @@ export const inviteEmails = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     scheduleId: text().notNull(),
     email: text().notNull(),
-    kind: text().$type<"invite" | "movedUp">().notNull(),
+    kind: text().$type<"invite" | "movedUp" | "waits">().notNull(),
     createdAt: now(),
   },
   (table) => [index().on(table.byUserId, table.createdAt)],

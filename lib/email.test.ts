@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { inviteEmail, movedUpEmail, type InviteDetails } from "./email.ts";
+import { inviteEmail, movedUpEmail, waitsEmail, type InviteDetails } from "./email.ts";
 
 const details: InviteDetails = {
   createdBy: "Fred",
@@ -77,4 +77,20 @@ Doubles: Fred, Alice, Lee, TBD
 If you can't make it any more, say so here:
 ${link}`,
   });
+});
+
+test("the maker of a team session learns who waits, without a link from a name", () => {
+  const waits = { name: "Gus", team: "Aces", beginTimestamp: details.beginTimestamp };
+  expect(waitsEmail(waits, "America/New_York", "https://example.com/schedules/1")).toEqual({
+    subject: "Gus waits for your yes",
+    text: `Gus said yes to your session for Aces on Tue, Dec 29, 6:00 PM EST, but is not on the team.
+
+They have a place in line, and see no names until you say yes.
+
+Say yes or no here:
+https://example.com/schedules/1`,
+  });
+  const spam = { ...waits, name: "spam.example", team: "www.spam.example" };
+  const { subject, text } = waitsEmail(spam, "UTC", link);
+  expect(subject + text).not.toContain("spam");
 });

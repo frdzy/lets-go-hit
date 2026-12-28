@@ -9,7 +9,16 @@ export const formatName: Record<Format, string> = {
 };
 
 export type Status = "confirmed" | "declined" | "invited";
-export type Player = { name: string; me: boolean; status: Status };
+export type Player = {
+  name: string;
+  me: boolean;
+  status: Status;
+  /** Joined with the link of a team, and needs a yes from the maker of the session or the captain. */
+  waits?: boolean;
+};
+
+/** Someone who is in, but not known to the team yet. They hold their place meanwhile. */
+export const needsYes = ({ status, waits }: Player) => !!waits && status === "confirmed";
 
 const nameOr = (name: string) => name || "Unnamed";
 
@@ -97,8 +106,11 @@ export function answersFor(format: Format, players: Player[]): { answer: Answer;
 /** What a list says about a player, such as "Gus (invited)". */
 export function statusText<T extends Player>(format: Format, players: T[], player: T) {
   const place = arrange(format, players).waiting.indexOf(player);
-  if (place >= 0) return `number ${place + 1} on the waitlist`;
-  return { confirmed: "confirmed", invited: "invited", declined: "can’t make it" }[player.status];
+  const text =
+    place >= 0
+      ? `number ${place + 1} on the waitlist`
+      : { confirmed: "confirmed", invited: "invited", declined: "can’t make it" }[player.status];
+  return needsYes(player) ? `${text}, waits for a yes` : text;
 }
 
 export type CourtKind = "needed" | "booked" | "walkOn";
