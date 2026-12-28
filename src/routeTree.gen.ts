@@ -23,12 +23,16 @@ import { Route as CourtLocationsIndexRouteImport } from './routes/court-location
 import { Route as CourtLocationsNewRouteImport } from './routes/court-locations.new'
 import { Route as ReservationsSplatRouteImport } from './routes/reservations.$'
 import { Route as SchedulesNewRouteImport } from './routes/schedules.new'
+import { Route as TeamsIndexRouteImport } from './routes/teams.index'
+import { Route as TeamsNewRouteImport } from './routes/teams.new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as CourtLocationsIdIndexRouteImport } from './routes/court-locations.$id.index'
 import { Route as CourtLocationsIdNameRouteImport } from './routes/court-locations.$id.$name'
 import { Route as CourtLocationsIdEditRouteImport } from './routes/court-locations.$id.edit'
 import { Route as SchedulesIdIndexRouteImport } from './routes/schedules.$id.index'
 import { Route as SchedulesIdEditRouteImport } from './routes/schedules.$id.edit'
+import { Route as TeamsIdIndexRouteImport } from './routes/teams.$id.index'
+import { Route as TeamsIdEditRouteImport } from './routes/teams.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -100,6 +104,16 @@ const SchedulesNewRoute = SchedulesNewRouteImport.update({
   path: '/schedules/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamsIndexRoute = TeamsIndexRouteImport.update({
+  id: '/teams/',
+  path: '/teams/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamsNewRoute = TeamsNewRouteImport.update({
+  id: '/teams/new',
+  path: '/teams/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -130,6 +144,16 @@ const SchedulesIdEditRoute = SchedulesIdEditRouteImport.update({
   path: '/schedules/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamsIdIndexRoute = TeamsIdIndexRouteImport.update({
+  id: '/teams/$id/',
+  path: '/teams/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamsIdEditRoute = TeamsIdEditRouteImport.update({
+  id: '/teams/$id/edit',
+  path: '/teams/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -145,13 +169,17 @@ export interface FileRoutesByFullPath {
   '/court-locations/new': typeof CourtLocationsNewRoute
   '/reservations/$': typeof ReservationsSplatRoute
   '/schedules/new': typeof SchedulesNewRoute
+  '/teams/new': typeof TeamsNewRoute
   '/court-locations/': typeof CourtLocationsIndexRoute
+  '/teams/': typeof TeamsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/court-locations/$id/$name': typeof CourtLocationsIdNameRoute
   '/court-locations/$id/edit': typeof CourtLocationsIdEditRoute
   '/schedules/$id/edit': typeof SchedulesIdEditRoute
+  '/teams/$id/edit': typeof TeamsIdEditRoute
   '/court-locations/$id/': typeof CourtLocationsIdIndexRoute
   '/schedules/$id/': typeof SchedulesIdIndexRoute
+  '/teams/$id/': typeof TeamsIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -167,13 +195,17 @@ export interface FileRoutesByTo {
   '/court-locations/new': typeof CourtLocationsNewRoute
   '/reservations/$': typeof ReservationsSplatRoute
   '/schedules/new': typeof SchedulesNewRoute
+  '/teams/new': typeof TeamsNewRoute
   '/court-locations': typeof CourtLocationsIndexRoute
+  '/teams': typeof TeamsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/court-locations/$id/$name': typeof CourtLocationsIdNameRoute
   '/court-locations/$id/edit': typeof CourtLocationsIdEditRoute
   '/schedules/$id/edit': typeof SchedulesIdEditRoute
+  '/teams/$id/edit': typeof TeamsIdEditRoute
   '/court-locations/$id': typeof CourtLocationsIdIndexRoute
   '/schedules/$id': typeof SchedulesIdIndexRoute
+  '/teams/$id': typeof TeamsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -190,13 +222,17 @@ export interface FileRoutesById {
   '/court-locations/new': typeof CourtLocationsNewRoute
   '/reservations/$': typeof ReservationsSplatRoute
   '/schedules/new': typeof SchedulesNewRoute
+  '/teams/new': typeof TeamsNewRoute
   '/court-locations/': typeof CourtLocationsIndexRoute
+  '/teams/': typeof TeamsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/court-locations/$id/$name': typeof CourtLocationsIdNameRoute
   '/court-locations/$id/edit': typeof CourtLocationsIdEditRoute
   '/schedules/$id/edit': typeof SchedulesIdEditRoute
+  '/teams/$id/edit': typeof TeamsIdEditRoute
   '/court-locations/$id/': typeof CourtLocationsIdIndexRoute
   '/schedules/$id/': typeof SchedulesIdIndexRoute
+  '/teams/$id/': typeof TeamsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -214,13 +250,17 @@ export interface FileRouteTypes {
     | '/court-locations/new'
     | '/reservations/$'
     | '/schedules/new'
+    | '/teams/new'
     | '/court-locations/'
+    | '/teams/'
     | '/api/auth/$'
     | '/court-locations/$id/$name'
     | '/court-locations/$id/edit'
     | '/schedules/$id/edit'
+    | '/teams/$id/edit'
     | '/court-locations/$id/'
     | '/schedules/$id/'
+    | '/teams/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -236,13 +276,17 @@ export interface FileRouteTypes {
     | '/court-locations/new'
     | '/reservations/$'
     | '/schedules/new'
+    | '/teams/new'
     | '/court-locations'
+    | '/teams'
     | '/api/auth/$'
     | '/court-locations/$id/$name'
     | '/court-locations/$id/edit'
     | '/schedules/$id/edit'
+    | '/teams/$id/edit'
     | '/court-locations/$id'
     | '/schedules/$id'
+    | '/teams/$id'
   id:
     | '__root__'
     | '/'
@@ -258,13 +302,17 @@ export interface FileRouteTypes {
     | '/court-locations/new'
     | '/reservations/$'
     | '/schedules/new'
+    | '/teams/new'
     | '/court-locations/'
+    | '/teams/'
     | '/api/auth/$'
     | '/court-locations/$id/$name'
     | '/court-locations/$id/edit'
     | '/schedules/$id/edit'
+    | '/teams/$id/edit'
     | '/court-locations/$id/'
     | '/schedules/$id/'
+    | '/teams/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -280,13 +328,17 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   CourtLocationsNewRoute: typeof CourtLocationsNewRoute
   SchedulesNewRoute: typeof SchedulesNewRoute
+  TeamsNewRoute: typeof TeamsNewRoute
   CourtLocationsIndexRoute: typeof CourtLocationsIndexRoute
+  TeamsIndexRoute: typeof TeamsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   CourtLocationsIdNameRoute: typeof CourtLocationsIdNameRoute
   CourtLocationsIdEditRoute: typeof CourtLocationsIdEditRoute
   SchedulesIdEditRoute: typeof SchedulesIdEditRoute
+  TeamsIdEditRoute: typeof TeamsIdEditRoute
   CourtLocationsIdIndexRoute: typeof CourtLocationsIdIndexRoute
   SchedulesIdIndexRoute: typeof SchedulesIdIndexRoute
+  TeamsIdIndexRoute: typeof TeamsIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -389,6 +441,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SchedulesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/teams/': {
+      id: '/teams/'
+      path: '/teams'
+      fullPath: '/teams/'
+      preLoaderRoute: typeof TeamsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams/new': {
+      id: '/teams/new'
+      path: '/teams/new'
+      fullPath: '/teams/new'
+      preLoaderRoute: typeof TeamsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -431,6 +497,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SchedulesIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/teams/$id/': {
+      id: '/teams/$id/'
+      path: '/teams/$id'
+      fullPath: '/teams/$id/'
+      preLoaderRoute: typeof TeamsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams/$id/edit': {
+      id: '/teams/$id/edit'
+      path: '/teams/$id/edit'
+      fullPath: '/teams/$id/edit'
+      preLoaderRoute: typeof TeamsIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -459,13 +539,17 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   CourtLocationsNewRoute: CourtLocationsNewRoute,
   SchedulesNewRoute: SchedulesNewRoute,
+  TeamsNewRoute: TeamsNewRoute,
   CourtLocationsIndexRoute: CourtLocationsIndexRoute,
+  TeamsIndexRoute: TeamsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   CourtLocationsIdNameRoute: CourtLocationsIdNameRoute,
   CourtLocationsIdEditRoute: CourtLocationsIdEditRoute,
   SchedulesIdEditRoute: SchedulesIdEditRoute,
+  TeamsIdEditRoute: TeamsIdEditRoute,
   CourtLocationsIdIndexRoute: CourtLocationsIdIndexRoute,
   SchedulesIdIndexRoute: SchedulesIdIndexRoute,
+  TeamsIdIndexRoute: TeamsIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

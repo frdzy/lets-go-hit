@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
-import { statusText, type Format, type Player } from "../../lib/places.ts";
+import { needsYes, statusText, type Format, type Player } from "../../lib/places.ts";
 import type { Shared } from "../../lib/share-text.ts";
 import {
   addConfirmedName,
+  addToTeam,
   invitePlayer,
   invitePlayerAgain,
   removePlayer,
+  sayYes,
   wantPhoneInvite,
 } from "../server/players.functions.ts";
 import { ActionForm } from "./action-form.tsx";
@@ -13,7 +15,12 @@ import { GroupLink, InviteGroupButton, useGroupLink } from "./group-link.tsx";
 import { TimeZoneField } from "./time.tsx";
 import { button, Choices, List, nameOr, plainButton, SubmitButton, TextField } from "./ui.tsx";
 
-type Listed = Player & { id: string; invitation: { email: string; sent: boolean } | null };
+type Listed = Player & {
+  id: string;
+  invitation: { email: string; sent: boolean } | null;
+  /** True for the captain, when this player is not on the team. */
+  canAdd: boolean;
+};
 type Props = {
   scheduleId: string;
   begin: Date;
@@ -21,52 +28,107 @@ type Props = {
   format: Format;
   players: Listed[];
   mine: boolean;
+  /** True for the captain of the team that the session is for. */
+  captain: boolean;
+  /** True for a guest who waits for a yes. The names of the others are not in `players`. */
+  namesHidden: boolean;
   /** True when a link lets a group join. */
   groupLink: boolean;
 };
 
+/** Someone on the list who is not on the team, and sees no names yet. */
+const isNewGuest = (player: Player) => needsYes(player) && !player.me;
+
 /** Everyone in a session. Its creator can add and remove players here. */
-export const Players = ({ scheduleId, format, players, mine, ...session }: Props) => (
+export const Players = ({ scheduleId, format, players, mine, captain, namesHidden, ...session }: Props) => (
   <section className="mb-8">
     <h2 className="mb-2 font-medium">Players</h2>
     <List>
-      {players.map((player) => (
-        <li key={player.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-          <div className="min-w-0 flex-1 basis-40 break-words">
-            {nameOr(player.name)}
-            {player.me && " (you)"}: {statusText(format, players, player)}
-            {player.invitation && (
-              <div>
-                {player.invitation.email}
-                {!player.invitation.sent && ", email not sent"}
+      {players
+        .filter(({ me }) => me || !namesHidden)
+        .map((player) => (
+          <li key={player.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <div className="min-w-0 flex-1 basis-40 break-words">
+              {nameOr(player.name)}
+              {player.me && " (you)"}
+              {isNewGuest(player) && ", guest"}: {statusText(format, players, player)}
+              {player.invitation && (
+                <div>
+                  {player.invitation.email}
+                  {!player.invitation.sent && ", email not sent"}
+                </div>
+              )}
+            </div>
+            {isNewGuest(player) && (mine || captain) && (
+              <div className="flex flex-wrap gap-2">
+                {player.canAdd && (
+                  <ActionForm action={sayYes} problem="Could not add this player to the team. Try again.">
+                    <PlayerFields scheduleId={scheduleId} id={player.id} />
+                    <input type="hidden" name="toTeam" value="true" />
+                    <SubmitButton>Add to the team</SubmitButton>
+                  </ActionForm>
+                )}
+                <ActionForm action={sayYes} problem="Could not show the names. Try again.">
+                  <PlayerFields scheduleId={scheduleId} id={player.id} />
+                  <SubmitButton className={player.canAdd ? plainButton : button}>Show names</SubmitButton>
+                </ActionForm>
+                <ActionForm
+                  action={removePlayer}
+                  question={`Remove ${nameOr(player.name)}? They can’t join this session again with the link.`}
+                  problem={`Could not remove ${nameOr(player.name)}. Try again.`}
+                >
+                  <PlayerFields scheduleId={scheduleId} id={player.id} />
+                  <SubmitButton className={plainButton}>Remove</SubmitButton>
+                </ActionForm>
               </div>
             )}
-          </div>
-          {mine && !player.me && (
-            <div className="flex gap-2">
-              {player.invitation && player.status === "invited" && (
-                <ActionForm action={invitePlayerAgain} problem="Could not send the invite. Try again.">
-                  <PlayerFields scheduleId={scheduleId} id={player.id} />
-                  <TimeZoneField />
-                  <SubmitButton className={plainButton}>Send again</SubmitButton>
-                </ActionForm>
-              )}
-              <ActionForm
-                action={removePlayer}
-                question={`Remove ${nameOr(player.name)}?`}
-                problem={`Could not remove ${nameOr(player.name)}. Try again.`}
-              >
+            {player.canAdd && !needsYes(player) && (
+              <ActionForm action={addToTeam} problem="Could not add this player to the team. Try again.">
                 <PlayerFields scheduleId={scheduleId} id={player.id} />
-                <SubmitButton className={plainButton}>Remove</SubmitButton>
+                <SubmitButton className={plainButton}>Add to the team</SubmitButton>
               </ActionForm>
-            </div>
-          )}
-        </li>
-      ))}
+            )}
+            {mine && !player.me && !needsYes(player) && (
+              <div className="flex gap-2">
+                {player.invitation && player.status === "invited" && (
+                  <ActionForm action={invitePlayerAgain} problem="Could not send the invite. Try again.">
+                    <PlayerFields scheduleId={scheduleId} id={player.id} />
+                    <TimeZoneField />
+                    <SubmitButton className={plainButton}>Send again</SubmitButton>
+                  </ActionForm>
+                )}
+                <ActionForm
+                  action={removePlayer}
+                  question={`Remove ${nameOr(player.name)}?`}
+                  problem={`Could not remove ${nameOr(player.name)}. Try again.`}
+                >
+                  <PlayerFields scheduleId={scheduleId} id={player.id} />
+                  <SubmitButton className={plainButton}>Remove</SubmitButton>
+                </ActionForm>
+              </div>
+            )}
+          </li>
+        ))}
+      {namesHidden && <HiddenPlayers count={players.filter(({ me }) => !me).length} />}
     </List>
     {mine && <Invites scheduleId={scheduleId} format={format} {...session} />}
   </section>
 );
+
+/** In place of the players whose names a guest can't see. */
+const HiddenPlayers = ({ count }: { count: number }) =>
+  count > 0 && (
+    <li className="flex gap-2 py-3">
+      <svg aria-hidden viewBox="0 0 16 16" className="mt-1 size-4 shrink-0" fill="none" stroke="currentColor">
+        <rect x="3" y="7" width="10" height="7" rx="1.5" strokeWidth="1.5" />
+        <path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7" strokeWidth="1.5" />
+      </svg>
+      <div className="min-w-0 flex-1">
+        {count} other {count === 1 ? "player" : "players"}. Only the team sees names. On the team? Ask the
+        captain to add you.
+      </div>
+    </li>
+  );
 
 const PlayerFields = ({ scheduleId, id }: { scheduleId: string; id: string }) => (
   <>

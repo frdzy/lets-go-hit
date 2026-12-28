@@ -1,7 +1,7 @@
 import { getRequest } from "@tanstack/react-start/server";
 import * as queries from "../../db/queries.ts";
 import { emailSettings } from "../../lib/auth.ts";
-import { movedUpEmail, sendEmail } from "../../lib/email.ts";
+import { movedUpEmail, sendEmail, waitsEmail } from "../../lib/email.ts";
 import { log } from "../../lib/log.ts";
 
 const origin = () => new URL(getRequest().url).origin;
@@ -9,6 +9,7 @@ const origin = () => new URL(getRequest().url).origin;
 /** After #, so that the browser does not send it: no log of the page's address holds it. */
 export const inviteLink = (secret: string) => `${origin()}/invites#${secret}`;
 export const groupLink = (secret: string) => `${origin()}/join#${secret}`;
+const sessionLink = (scheduleId: string) => `${origin()}/schedules/${scheduleId}`;
 
 /**
  * Makes a change to a schedule, then writes to everyone who got a place with it.
@@ -28,7 +29,7 @@ export async function tellingMovedUp<T>(
         log.info("moved_up.no_email", { scheduleId });
         continue;
       }
-      const link = player.secret ? inviteLink(player.secret) : `${origin()}/schedules/${scheduleId}`;
+      const link = player.secret ? inviteLink(player.secret) : sessionLink(scheduleId);
       await sendEmail(emailSettings(), {
         to: player.email,
         ...movedUpEmail(details, player.timeZone, link),
@@ -39,4 +40,20 @@ export async function tellingMovedUp<T>(
     }
   }
   return result;
+}
+
+/** Tells the maker of a session that this person waits for a yes. The page of the session shows it too. */
+export async function tellWaiting(db: queries.Db, scheduleId: string, userId: string) {
+  try {
+    const waiting = await queries.noteWaiting(db, scheduleId, userId);
+    if (!waiting) return log.info("waits.no_email", { scheduleId });
+    const { email, timeZone, ...person } = waiting;
+    await sendEmail(emailSettings(), {
+      to: email,
+      ...waitsEmail(person, timeZone, sessionLink(scheduleId)),
+    });
+    log.info("waits.sent", { scheduleId });
+  } catch (error) {
+    log.error("waits.failed", error, { scheduleId });
+  }
 }

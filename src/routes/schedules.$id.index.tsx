@@ -17,8 +17,20 @@ export const Route = createFileRoute("/schedules/$id/")({
 
 function Session() {
   const { withMyAnswer } = useChanges();
-  const { id, court, format, players, mine, beginTimestamp, endTimestamp, createdBy, groupLink } =
-    withMyAnswer(Route.useLoaderData());
+  const {
+    id,
+    court,
+    format,
+    players,
+    mine,
+    captain,
+    team,
+    namesHidden,
+    beginTimestamp,
+    endTimestamp,
+    createdBy,
+    groupLink,
+  } = withMyAnswer(Route.useLoaderData());
   // The creator deletes the session in place of saying no.
   const answers = answersFor(format, players).filter(({ answer }) => !mine || answer === "confirmed");
   const courtLine = <CourtLine court={court} begin={beginTimestamp} />;
@@ -38,6 +50,8 @@ function Session() {
         format={format}
         players={players}
         mine={mine}
+        captain={captain}
+        namesHidden={namesHidden}
         groupLink={groupLink}
       />
       <Details
@@ -52,7 +66,9 @@ function Session() {
               </Link>
             ),
           ],
-          ["Created by", nameOr(createdBy)],
+          ["Team", team?.name],
+          // Someone who sees no names gets the name of the team in its place.
+          ["Created by", !namesHidden && nameOr(createdBy)],
         ]}
       />
       {mine && (
