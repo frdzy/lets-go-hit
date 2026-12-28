@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { needsYes, statusText, type Format, type Player } from "../../lib/places.ts";
+import { answersFor, needsYes, statusText, type Format, type Player } from "../../lib/places.ts";
 import type { Shared } from "../../lib/share-text.ts";
 import {
   addConfirmedName,
@@ -11,6 +11,7 @@ import {
   wantPhoneInvite,
 } from "../server/players.functions.ts";
 import { ActionForm } from "./action-form.tsx";
+import { AnswerForm } from "./answer-form.tsx";
 import { GroupLink, InviteGroupButton, useGroupLink } from "./group-link.tsx";
 import { TimeZoneField } from "./time.tsx";
 import { button, Choices, List, nameOr, plainButton, SubmitButton, TextField } from "./ui.tsx";
@@ -55,6 +56,7 @@ export const Players = ({ scheduleId, format, players, mine, captain, namesHidde
                 </div>
               )}
             </div>
+            {player.me && <MyAnswer scheduleId={scheduleId} format={format} players={players} mine={mine} />}
             {needsYes(player) && !player.me && (mine || captain) && (
               <div className="flex flex-wrap gap-2">
                 <ActionForm action={sayYes} problem="Could not save your yes. Try again.">
@@ -110,6 +112,23 @@ export const Players = ({ scheduleId, format, players, mine, captain, namesHidde
     {mine && <Invites scheduleId={scheduleId} format={format} {...session} />}
   </section>
 );
+
+function MyAnswer({
+  scheduleId,
+  format,
+  players,
+  mine,
+}: Pick<Props, "scheduleId" | "format" | "players" | "mine">) {
+  // The creator deletes the session in place of saying no.
+  const answers = answersFor(format, players).filter(({ answer }) => !mine || answer === "confirmed");
+  return (
+    answers.length > 0 && (
+      <div className="flex flex-wrap gap-2">
+        <AnswerForm id={scheduleId} answers={answers} />
+      </div>
+    )
+  );
+}
 
 const PlayerFields = ({ scheduleId, id }: { scheduleId: string; id: string }) => (
   <>

@@ -440,7 +440,7 @@ test("an answer puts your row at once where it stays", async ({ page, browser })
   for (const [button, status] of answers) {
     const inOrder = [/^Empty: confirmed/, new RegExp(`^Gus \\(you\\): ${status}`), /^Zoe: invited/];
     const letGo = await hold(friend, "POST");
-    await friend.getByRole("button", { name: button }).click();
+    await rows.filter({ hasText: "(you)" }).getByRole("button", { name: button }).click();
     // Before the server has it, and after
     await expect(rows).toHaveText(inOrder);
     await letGo("go");
