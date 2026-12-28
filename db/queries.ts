@@ -217,8 +217,7 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
     .where(which)
     .orderBy(asc(schedules.beginTimestamp), schedules.id);
 
-  // Those who confirmed come first, in the order in which they did. Of the others, the person who asks
-  // comes first. `withAnswer` in lib/places.ts gives the same order before the server has an answer.
+  // Those who confirmed come first, in the order in which they did.
   const players = await db
     .select({
       scheduleId: confirmations.scheduleId,
@@ -252,6 +251,7 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
     )
     .orderBy(
       sql`${confirmations.status} is distinct from 'confirmed'`,
+      // Then the person who asks. `withAnswer` in lib/places.ts gives this order before the server answers.
       sql`${confirmations.status} is distinct from 'confirmed' and ${confirmations.playerId} is distinct from ${userId}`,
       sql`${confirmations.confirmedAt} asc nulls first`,
       sql`coalesce(${confirmations.guestName}, ${users.name})`,
