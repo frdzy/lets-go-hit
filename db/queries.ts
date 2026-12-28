@@ -156,6 +156,7 @@ export type ScheduleInput = {
 export type ScheduleFilter = "myUpcoming" | "myPast";
 
 const creators = alias(users, "creator");
+const bookers = alias(users, "booker");
 const walkOnCourts = alias(courtLocations, "walkOnCourt");
 
 const statusOf = (status: string | null): Status =>
@@ -168,10 +169,17 @@ const statusOf = (status: string | null): Status =>
 const nameOf = (guestName: string | null, accountName: string | null, status: Status) =>
   (status === "invited" ? guestName || accountName : accountName || guestName) ?? "";
 
+type Place = { id: string; name: string; address: string | null };
 export type Court =
   | { kind: "needed" }
-  | { kind: "booked"; id: string; name: string; beginTimestamp: Date; endTimestamp: Date }
-  | { kind: "walkOn"; id: string; name: string };
+  | ({
+      kind: "booked";
+      beginTimestamp: Date;
+      endTimestamp: Date;
+      /** Whose reservation it is. Null for someone who may not see names. */
+      bookedBy: { name: string; me: boolean; organizer: boolean } | null;
+    } & Place)
+  | ({ kind: "walkOn" } & Place);
 
 const courtOf = (
   booked: Omit<Extract<Court, { kind: "booked" }>, "kind"> | null,
@@ -203,14 +211,16 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       format: schedules.format,
       groupLink: sql<boolean>`cardinality(${schedules.groupLinkHashes}) > 0`,
       reservation: { beginTimestamp: reservations.beginTimestamp, endTimestamp: reservations.endTimestamp },
-      booked: { id: courtLocations.id, name: courtLocations.name },
-      walkOn: { id: walkOnCourts.id, name: walkOnCourts.name },
+      booker: { id: bookers.id, name: bookers.name },
+      booked: { id: courtLocations.id, name: courtLocations.name, address: courtLocations.address },
+      walkOn: { id: walkOnCourts.id, name: walkOnCourts.name, address: walkOnCourts.address },
       team: { id: teams.id, name: teams.name },
       captainId: teams.captainId,
     })
     .from(schedules)
     .innerJoin(creators, eq(creators.id, schedules.createdByUserId))
     .leftJoin(reservations, eq(reservations.id, schedules.reservationId))
+    .leftJoin(bookers, eq(bookers.id, reservations.byUserId))
     .leftJoin(courtLocations, eq(courtLocations.id, reservations.courtLocationId))
     .leftJoin(walkOnCourts, eq(walkOnCourts.id, schedules.walkOnCourtId))
     .leftJoin(teams, eq(teams.id, schedules.teamId))
@@ -263,6 +273,7 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       createdByUserId,
       createdBy,
       reservation,
+      booker,
       booked,
       walkOn,
       groupLink,
@@ -288,10 +299,14 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
           canAdd: captain && playerId !== null && !onTeam && statusOf(status) !== "invited",
         }));
       const namesHidden = !mine && !captain && all.some(({ me, waits }) => me && waits);
+      const bookedBy =
+        booker && !namesHidden
+          ? { name: booker.name, me: booker.id === userId, organizer: booker.id === createdByUserId }
+          : null;
       return {
         ...schedule,
         createdBy: namesHidden && team ? team.name : createdBy,
-        court: courtOf(reservation && booked && { ...booked, ...reservation }, walkOn),
+        court: courtOf(reservation && booked && { ...booked, ...reservation, bookedBy }, walkOn),
         mine,
         captain,
         team,
@@ -645,10 +660,12 @@ export async function invitedPlayer(db: Db, secret: string, now: Date) {
   return player ?? null;
 }
 
-function withoutId(court: Court) {
+/** Only what the page of a link and an email show. Never who booked it, because the names can be hidden. */
+function forLink(court: Court) {
   if (court.kind === "needed") return court;
-  const { id: _, ...rest } = court;
-  return rest;
+  if (court.kind === "walkOn") return { kind: court.kind, name: court.name };
+  const { kind, name, beginTimestamp, endTimestamp } = court;
+  return { kind, name, beginTimestamp, endTimestamp };
 }
 
 /** A schedule as this player sees it from outside the app. It holds no ids and no email address. */
@@ -674,7 +691,7 @@ export async function detailsFor(
     createdBy: namesHidden ? team.name : createdBy,
     endTimestamp,
     format,
-    court: withoutId(court),
+    court: forLink(court),
     namesHidden,
     players: players.map(({ name, status, me }) => ({
       name: namesHidden && !me ? hiddenName : name,

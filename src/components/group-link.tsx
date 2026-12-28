@@ -51,8 +51,8 @@ type Group = ReturnType<typeof useGroupLink>;
 
 export const InviteGroupButton = ({ group }: { group: Group }) => (
   <Busy value={group.busy}>
-    <SubmitButton type="button" className={plainButton} onClick={() => void group.make()}>
-      Invite a group
+    <SubmitButton type="button" onClick={() => void group.make()}>
+      Share a link with a group
     </SubmitButton>
   </Busy>
 );
@@ -80,8 +80,7 @@ export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Da
   }
 
   return (
-    <div className="mt-6">
-      <h3 className="mb-2 font-medium">Group link</h3>
+    <div>
       {group.link && (
         <div className="mb-3">
           <TextField
@@ -97,7 +96,7 @@ export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Da
       <div className="flex flex-wrap items-center gap-2">
         <Busy value={group.busy}>
           <SubmitButton type="button" onClick={() => void share()}>
-            Share link
+            Share the link
           </SubmitButton>
         </Busy>
         <ActionForm
@@ -107,7 +106,7 @@ export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Da
           onDone={group.forget}
         >
           <input type="hidden" name="scheduleId" value={group.scheduleId} />
-          <SubmitButton className={plainButton}>Turn off</SubmitButton>
+          <SubmitButton className={plainButton}>Turn off the link</SubmitButton>
         </ActionForm>
         <span role="status">{copied && "Copied"}</span>
       </div>

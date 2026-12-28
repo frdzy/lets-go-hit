@@ -8,7 +8,7 @@ import { useChanges } from "../components/changes.tsx";
 import { CourtLine } from "../components/court-line.tsx";
 import { SmallCourt } from "../components/small-court.tsx";
 import { Time } from "../components/time.tsx";
-import { button, Heading, link, List, Loading, nameOr, plainButton, tab } from "../components/ui.tsx";
+import { button, link, List, Loading, nameOr, pinned, plainButton, tab } from "../components/ui.tsx";
 import { Weeks } from "../components/weeks.tsx";
 import { getHome } from "../server/schedules.functions.ts";
 import { Route as Root } from "./__root.tsx";
@@ -24,11 +24,13 @@ export const Route = createFileRoute("/")({
 
 const Page = ({ children }: { children: ReactNode }) => (
   <>
-    <Heading title="Calendar">
+    {/* The header in __root.tsx, this and the first week stay in place. Each has the height that the next starts at. */}
+    <div data-calendar className={`-mt-3 mb-5 flex h-16 items-center justify-between gap-4 top-18 ${pinned}`}>
+      <h1 className="text-2xl font-semibold">Calendar</h1>
       <Link to="/schedules/new" className={button}>
         New session
       </Link>
-    </Heading>
+    </div>
     <div className="mb-4 flex gap-1">
       {([undefined, "myPast"] as const).map((type) => (
         <Link key={type ?? ""} to="/" search={{ type }} activeOptions={{ exact: true }} className={tab}>

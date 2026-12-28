@@ -255,9 +255,30 @@ sequenceDiagram
     W-->>G: the names
 ```
 
+### A player opens a session and answers
+
+1. The player opens the page of the session. Live app checks that they are on it, or that they are the captain of its team, and reads it from the live database: the time, the court with its address and who booked it, and who plays.
+2. For a guest of a team who waits for a yes, live app leaves out every name, also of the person who booked.
+3. The player presses "I'm in". The page shows it at once, and live app saves it in the live database.
+4. The player presses "Directions". The browser opens Google Maps with the name and the address of the court. Nothing about the player goes with it.
+
+Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access, Invite page, Join page. Resend only gets a call when the answer gives someone else a place.
+
+```mermaid
+sequenceDiagram
+    actor P as Player
+    participant W as Live app
+    participant L as Live database
+    P->>W: open the session
+    W->>L: may this person see it, and the names?
+    W-->>P: when, where, who
+    P->>W: I'm in
+    W->>L: save the answer
+```
+
 ### Fred books a court for a session that needs one
 
-1. The calendar shows the session with a dotted outline. Fred presses "Add court", then gives the court and from when until when.
+1. The calendar shows the session with a dotted outline. Fred presses "Add court" there, or "Add a court" on the page of the session, then gives the court and from when until when.
 2. Live app checks that the session is Fred's and that the booking ends after it begins.
 3. Live app saves the reservation and points the session to it, in one step, in the live database. The time of the session does not change.
 4. The page of the session shows the court and its end. For everyone who plays, the calendar shows a solid outline.
@@ -277,4 +298,4 @@ sequenceDiagram
 
 ## Last reviewed
 
-2026-12-28, against `docs/superpowers/specs/2026-12-28-team-invites-design.md`.
+2026-12-28, against `docs/superpowers/specs/2026-12-28-session-page-design.md`.
