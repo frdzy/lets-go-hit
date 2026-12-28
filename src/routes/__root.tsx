@@ -70,6 +70,9 @@ function Root() {
                 <Link to="/court-locations" className={tab}>
                   Courts
                 </Link>
+                <Link to="/teams" className={tab}>
+                  Teams
+                </Link>
               </nav>
             )}
             <main className="py-8">

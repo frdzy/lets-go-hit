@@ -93,6 +93,23 @@ export const removePlayer = createServerFn({ method: "POST" })
     log.info("player.removed", { scheduleId });
   });
 
+/** The yes to someone who joined with the link of a team. Only its captain can add them to it as well. */
+export const sayYes = createServerFn({ method: "POST" })
+  .validator(form(player.extend({ toTeam: z.literal("true").optional() })))
+  .handler(async ({ data: { scheduleId, id, toTeam } }) => {
+    const user = await requireUser();
+    found(await withDb((db) => queries.sayYes(db, user.id, scheduleId, id, !!toTeam)));
+    log.info("player.got_yes", { scheduleId, toTeam: !!toTeam });
+  });
+
+export const addToTeam = createServerFn({ method: "POST" })
+  .validator(form(player))
+  .handler(async ({ data: { scheduleId, id } }) => {
+    const user = await requireUser();
+    found(await withDb((db) => queries.addToTeam(db, user.id, scheduleId, id)));
+    log.info("team.member_added", { scheduleId });
+  });
+
 /** Phone invites do not exist yet. This only counts who wants them. */
 export const wantPhoneInvite = createServerFn({ method: "POST" })
   .validator(z.object({ scheduleId: id }))

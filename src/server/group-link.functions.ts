@@ -5,7 +5,7 @@ import * as queries from "../../db/queries.ts";
 import { currentUser, requireUser } from "../../lib/auth.ts";
 import { log } from "../../lib/log.ts";
 import { form, found, id, nameProblem, text, timeZone, type Refused } from "./form.ts";
-import { groupLink } from "./moved-up.server.ts";
+import { groupLink, tellWaiting } from "./moved-up.server.ts";
 
 const problems = {
   over: "This session has begun, so the link would not work.",
@@ -57,9 +57,13 @@ export const joinGroup = createServerFn({ method: "POST" })
     return withDb(async (db) => {
       if (!user.name && data.name) await queries.renameUser(db, user.id, data.name);
       const joined = await queries.joinWithGroupLink(db, user.id, data.secret, data.is);
-      if ("scheduleId" in joined)
-        log.info("player.joined", { scheduleId: joined.scheduleId, tookOverName: data.is === "same" });
-      else log.info("player.not_joined", { reason: "refused" in joined ? joined.refused : "same_name" });
+      if ("scheduleId" in joined) {
+        const { scheduleId, firstToWait } = joined;
+        log.info("player.joined", { scheduleId, tookOverName: data.is === "same" });
+        if (firstToWait) await tellWaiting(db, scheduleId, user.id);
+        return { scheduleId };
+      }
+      log.info("player.not_joined", { reason: "refused" in joined ? joined.refused : "same_name" });
       return joined;
     });
   });

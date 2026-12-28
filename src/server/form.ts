@@ -19,6 +19,11 @@ export const optionalText = z
   .trim()
   .max(2000)
   .transform((value) => value || null);
+/** From a list with "none" in it. Without the field, the record keeps what it has. */
+export const optionalId = z
+  .string()
+  .transform((value) => value || null)
+  .optional();
 export const format = z.enum(formats);
 /** The sign-in compares addresses in small letters. */
 export const email = z.email().max(254).toLowerCase();

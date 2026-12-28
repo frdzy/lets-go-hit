@@ -9,20 +9,29 @@ type Court =
   | { kind: "needed" }
   | { kind: "booked"; id: string; beginTimestamp: Date; endTimestamp: Date }
   | { kind: "walkOn"; id: string };
+type Team = { id: string; name: string };
 type Props = {
   courts: { id: string; name: string }[];
+  /** The teams that the person is on. */
+  teams: Team[];
   schedule?: {
     id: string;
     beginTimestamp: Date;
     endTimestamp: Date | null;
     format: Format;
     court: Court;
+    team: Team | null;
   };
   /** For a new session, the day that the person chose, such as "2027-01-03". */
   day?: string;
+  /** For a new session, the team whose page the person came from. */
+  teamId?: string;
 };
 
-export function ScheduleForm({ courts, schedule, day }: Props) {
+export function ScheduleForm({ courts, teams, schedule, day, teamId }: Props) {
+  // The captain can take the maker off the team. The session still belongs to it.
+  const team = schedule?.team;
+  const choices = team && !teams.some(({ id }) => id === team.id) ? [...teams, team] : teams;
   const court = schedule?.court ?? { kind: "needed" };
   const [kind, setKind] = useState(court.kind);
   // Most people book from the time at which they begin.
@@ -55,6 +64,16 @@ export function ScheduleForm({ courts, schedule, day }: Props) {
           </option>
         ))}
       </SelectField>
+      {choices.length > 0 && (
+        <SelectField label="Team" name="teamId" defaultValue={team?.id ?? teamId ?? ""}>
+          <option value="">No team</option>
+          {choices.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </SelectField>
+      )}
       <input type="hidden" name="court" value={kind} />
       <Choices
         label="Court"
