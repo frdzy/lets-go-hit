@@ -26,7 +26,9 @@ async function readMail(email: string, what: RegExp) {
   let found: string | undefined;
   await expect(async () => {
     const mails = (await (await fetch(process.env.MAILBOX_URL!)).json()) as { to: string[]; text: string }[];
-    found = mails.findLast(({ to }) => to.includes(email.toLowerCase()))?.text.match(what)?.[0];
+    // Not only the last one, because several tests write to the address of a sample user.
+    const texts = mails.filter(({ to }) => to.includes(email.toLowerCase())).map(({ text }) => text);
+    found = texts.map((text) => text.match(what)?.[0]).findLast((match) => match !== undefined);
     expect(found).toBeDefined();
   }).toPass();
   return found!;
@@ -497,6 +499,86 @@ test("a group joins with one link: someone new, then someone with an account", a
   await expect(page.getByRole("button", { name: "Invite a group" })).toBeVisible();
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+});
+
+test("someone new to a team waits for a yes before they see names", async ({ page, browser }) => {
+  const team = unique("Aces");
+  const name = unique("Nia");
+  const email = `${name}@example.com`;
+  page.on("dialog", (dialog) => dialog.accept());
+
+  await sampleUser(page, "Empty");
+  await page.getByRole("link", { name: "Teams" }).click();
+  await page.getByRole("link", { name: "New team" }).click();
+  await page.getByLabel("Name").fill(team);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: team })).toBeVisible();
+  await expect(page.getByText("Empty, captain")).toBeVisible();
+  const teamPage = page.url();
+
+  const teamSession = async () => {
+    await page.goto(teamPage);
+    await page.getByRole("link", { name: "New session" }).click();
+    await expect(page.getByLabel("Team").locator("option:checked")).toHaveText(team);
+    const year = 2040 + Math.floor(Math.random() * 50);
+    await page.getByLabel("Begin").fill(`${year}-06-15T18:00`);
+    await page.getByLabel("Game").selectOption("Doubles");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("definition").filter({ hasText: team })).toBeVisible();
+    return groupLink(page);
+  };
+  const link = await teamSession();
+  const address = page.url();
+
+  // Someone new sees what is taken, not by whom
+  const friend = await anotherPerson(browser);
+  await friend.goto(link);
+  await expect(friend.getByRole("heading", { name: `${team} is looking for players` })).toBeVisible();
+  const places = friend.getByRole("region", { name: "Doubles" }).getByRole("listitem");
+  await expect(places).toHaveText(["Taken", "TBD", "TBD", "Maybe you?"]);
+  await expect(friend.getByText("Empty")).toBeHidden();
+  await friend.getByRole("button", { name: "I’m in" }).click();
+  await friend.getByLabel("Name").fill(name);
+  await friend.getByLabel("Email").fill(email);
+  await friend.getByRole("button", { name: "Email me a code" }).click();
+  await friend.getByLabel("Code").fill(await readCode(email));
+  await friend.getByRole("button", { name: "I’m in" }).click();
+  await expect(friend.getByText(`${name} (you): confirmed, waits for a yes`)).toBeVisible();
+  await expect(places).toHaveText(["Taken", name, "TBD", "TBD"]);
+  await expect(friend.getByText("Empty")).toBeHidden();
+  await fits(friend);
+
+  // The one who made the session gets an email, and says yes
+  await readMail("empty@example.com", new RegExp(`${name} said yes to your session for ${team}`));
+  await page.goto(teamPage);
+  await expect(page.getByRole("heading", { name: "Waiting for a yes" })).toBeVisible();
+  await page.goto(address);
+  const waiting = page.getByRole("listitem").filter({ hasText: `${name}: confirmed, waits for a yes` });
+  await expect(waiting.getByRole("button", { name: "Yes", exact: true })).toBeVisible();
+  await fits(page);
+  await waiting.getByRole("button", { name: "Yes, and add to the team" }).click();
+  await expect(page.getByText(`${name}: confirmed`, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Yes", exact: true })).toBeHidden();
+  await friend.reload();
+  await expect(friend.getByText("Empty: confirmed")).toBeVisible();
+
+  // On the team, the next link shows the names at once. Someone else hears no.
+  const next = await teamSession();
+  await friend.goto("/teams");
+  await expect(friend.getByRole("link", { name: team })).toBeVisible();
+  await friend.goto(next);
+  await expect(friend.getByRole("heading", { name: "Empty is looking for players" })).toBeVisible();
+  const gus = await anotherPerson(browser);
+  await sampleUser(gus, "Gus");
+  await gus.goto(next);
+  await gus.getByRole("button", { name: "I’m in" }).click();
+  await expect(gus.getByText("Gus (you): confirmed, waits for a yes")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "No", exact: true }).click();
+  await expect(page.getByText("Gus: confirmed")).toBeHidden();
+  await gus.goto("/");
+  await gus.goto(next);
+  await expect(gus.getByRole("heading", { name: "You can’t join with this link" })).toBeVisible();
 });
 
 test("someone who was added by name takes that place with the link", async ({ page, browser }) => {
