@@ -15,7 +15,7 @@
 | Live database (a Neon branch) | Data of real people | Previews |
 | Resend | Sending the sign-in codes and the invites | Whether a preview or the live app asks, who said yes |
 | Invite page (`/invites`) | Showing one schedule to whoever has its link, and sending their answer | Any other schedule, email addresses, whether an address has an account |
-| Join page (`/join`) | Showing one schedule to whoever has its group link, and adding the person who signs in | Any other schedule, email addresses, players who have not said yes |
+| Join page (`/join`) | Showing one schedule to whoever has its group link, and adding the person who signs in | Any other schedule, email addresses, players who have not said yes. For a team, also every name, unless the person is on it |
 
 ## Use cases
 
@@ -227,6 +227,34 @@ sequenceDiagram
     W->>L: sign in, check the link, save the player
 ```
 
+### Someone new joins a session of a team
+
+1. Join page sends the secret to the live app. The person is not on the team, so the live app answers with which places are taken, without names, and with the name of the team in place of Fred's.
+2. The person joins as above. Live app saves them in line in the live database, as someone who waits for a yes.
+3. When nobody else waits, live app asks Resend to send Fred an email. If it fails, live app writes that to its log, and the pages still show who waits.
+4. Fred or the captain of the team presses "Yes". Live app checks that it is one of them, then saves the yes. The place in line does not change.
+5. The page of the session now shows the names to that person. When the captain pressed "Yes, and add to the team", they also see them in the next session.
+
+Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access, Invite page
+
+```mermaid
+sequenceDiagram
+    actor G as Someone new
+    participant P as Join page
+    participant W as Live app
+    participant L as Live database
+    participant R as Resend
+    actor F as Fred or the captain
+    G->>P: I'm in
+    P->>W: secret
+    W->>L: on the team? no, so save as waiting
+    W->>R: email to Fred
+    F->>W: Yes
+    W->>L: may this person say yes? then save it
+    G->>W: open the session
+    W-->>G: the names
+```
+
 ### Fred books a court for a session that needs one
 
 1. The calendar shows the session with a dotted outline. Fred presses "Add court", then gives the court and from when until when.
@@ -249,4 +277,4 @@ sequenceDiagram
 
 ## Last reviewed
 
-2026-12-27, against `docs/superpowers/specs/2026-12-27-group-link-design.md`.
+2026-12-28, against `docs/superpowers/specs/2026-12-28-team-invites-design.md`.

@@ -26,6 +26,10 @@ A session is singles, doubles or either. Whoever says yes after that waits, and 
 
 Everyone in a group has the same link, so it can open the session but cannot say who someone is. The code is asked for once in 90 days. The cost: some people stop there, and the person who made the session can add their names. The database keeps only a hash of the link, as for invites, so a copy of the database holds no link that works. The secret is after `#`, so it is in no log, and a chat shows the same title for each link. See [the design](superpowers/specs/2026-12-27-group-link-design.md).
 
+## 2026-12-28: In a session of a team, someone new sees no names until a yes
+
+A link in a chat can be forwarded, so it does not show who plays. Someone who is not on the team is in line from their own yes, and the captain or the one who made the session says yes or no. That yes is for one session, and only the captain adds people to the team. The cost: someone new holds a place until the answer. See [the design](superpowers/specs/2026-12-28-team-invites-design.md).
+
 ## 2026-12-27: One calendar, where a session and its booking keep their own times
 
 The end of a session is a target and may be empty, because people play longer when the court is free. The end of a booking is a hard limit. So a reservation stays its own record, but it no longer has a page: it is part of a session and goes with it. See [the design](superpowers/specs/2026-12-26-calendar-design.md).

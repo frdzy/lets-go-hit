@@ -61,7 +61,9 @@ A preview sends real emails to any address, but Cloudflare Access lets only Fred
 
 To try the link for a group: tap "Invite a group" on a session and copy the link. Then sign out, open the link in the same browser, and join with your `+test` address.
 
-To see what was sent, open the preview's logs in Cloudflare, under Workers & Pages > lets-go-hit > Previews > the branch > Observability. Search for `invite.sent`, `invite.failed`, `moved_up.sent` or `moved_up.failed`. The logs hold no addresses. Resend shows if an email arrived.
+To try a team: open "Teams", make one, and make a session from its page. Join with the link as your `+test` address. The email that says who waits comes to your own address.
+
+To see what was sent, open the preview's logs in Cloudflare, under Workers & Pages > lets-go-hit > Previews > the branch > Observability. Search for `invite.sent`, `invite.failed`, `moved_up.sent`, `moved_up.failed`, `waits.sent` or `waits.failed`. The logs hold no addresses. Resend shows if an email arrived.
 
 ## Next
 
@@ -69,5 +71,7 @@ To see what was sent, open the preview's logs in Cloudflare, under Workers & Pag
 - [ ] Put Hyperdrive between the Worker and Postgres. It keeps connections open, so a request does not wait for a new one. Create it with the direct address, and use its binding in `db/client.ts` in place of `DATABASE_URL`.
 - [ ] Limit the key of the Cloudflare build to one Worker, once Workers Builds takes such a key. Today the key can change every Worker in the account, with the live app, and code in any branch of this repository can use it. Only a separate Cloudflare account would prevent that, and it is too much work for what it protects now. So we accept this risk: only collaborators can push, and there are no real users yet. Decide again when either changes.
 - [ ] Show a card with the time and the court when a group link is posted in a chat. It needs a public ID in the link, with the secret still after `#`. See the [design](docs/superpowers/specs/2026-12-27-group-link-design.md).
+- [ ] Delete a team, or give it another captain. First decide who may see the names in its sessions after that.
+- [ ] Tell someone new about the yes or the no to them. Today they see it only when they look.
 - [ ] Tell the players when a session moves or is deleted. Today they see it only when they look.
 - [ ] Invite by phone. The button only shows "coming soon". To count who wants it, look for `invite.phone_wanted` in the logs.
