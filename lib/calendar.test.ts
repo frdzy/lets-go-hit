@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dayOf, isComing, threeWeeks } from "./calendar.ts";
+import { awayFrom, dayOf, isComing, threeWeeks, weeksTo } from "./calendar.ts";
 
 test("three weeks begin on Sunday, also over New Year", () => {
   const weeks = threeWeeks("2026-12-30");
@@ -36,4 +36,26 @@ test("the list keeps a session for one more day", () => {
   const begin = new Date("2027-01-01T10:00:00Z");
   expect(isComing(begin, new Date("2027-01-02T09:59:00Z"))).toBe(true);
   expect(isComing(begin, new Date("2027-01-02T10:01:00Z"))).toBe(false);
+});
+
+test("the way to a session is this week, then its own week", () => {
+  const [first, second] = threeWeeks("2026-12-28");
+  expect(weeksTo("2026-12-30", "2026-12-28")).toEqual({ weeks: [first], gap: false });
+  // Earlier this week, it still shows.
+  expect(weeksTo("2026-12-27", "2026-12-28")).toEqual({ weeks: [first], gap: false });
+  expect(weeksTo("2027-01-06", "2026-12-28")).toEqual({ weeks: [first, second], gap: false });
+  const far = weeksTo("2027-01-27", "2026-12-28");
+  expect(far.gap).toBe(true);
+  expect(far.weeks[1]![0]).toBe("2027-01-24");
+  expect(weeksTo("2026-12-26", "2026-12-28")).toEqual({ weeks: [], gap: false });
+});
+
+test("how far away a day is, in the unit that people use", () => {
+  const from = (day: string) => awayFrom(day, "2026-12-28");
+  expect(from("2026-12-28")).toEqual({ value: 0, unit: "day" });
+  expect(from("2027-01-06")).toEqual({ value: 9, unit: "day" });
+  expect(from("2026-12-16")).toEqual({ value: -12, unit: "day" });
+  expect(from("2027-01-27")).toEqual({ value: 4, unit: "week" });
+  expect(from("2027-04-28")).toEqual({ value: 4, unit: "month" });
+  expect(from("2035-03-04")).toEqual({ value: 8, unit: "year" });
 });

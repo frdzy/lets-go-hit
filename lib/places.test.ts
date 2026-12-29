@@ -5,7 +5,11 @@ import {
   markOf,
   needsYes,
   places,
+  myState,
+  groups,
   placesText,
+  placesToFill,
+  roomText,
   statusText,
   withAnswer,
   type Player,
@@ -18,33 +22,31 @@ const alice = player("Alice");
 const gus = player("Gus");
 const sam = player("Sam");
 const you = player("Lee", "invited", true);
-const texts = (...input: Parameters<typeof places>) => places(...input).places.map(({ text }) => text);
+const texts = (...input: Parameters<typeof places>) =>
+  places(...input).places.map(({ kind, player }) => player?.name ?? kind);
 
 test("singles", () => {
-  expect(texts("singles", [fred, you])).toEqual(["Fred", "Maybe you?"]);
+  expect(texts("singles", [fred, you])).toEqual(["Fred", "Lee"]);
   expect(placesText("singles", [fred, you])).toBe("Singles: Fred, maybe you?");
-  expect(texts("singles", [fred])).toEqual(["Fred", "TBD"]);
+  expect(texts("singles", [fred])).toEqual(["Fred", "open"]);
 });
 
 test("doubles", () => {
-  expect(texts("doubles", [fred, alice, you])).toEqual(["Fred", "Alice", "TBD", "Maybe you?"]);
+  expect(texts("doubles", [fred, alice, you])).toEqual(["Fred", "Alice", "open", "Lee"]);
   expect(placesText("doubles", [fred, alice, you])).toBe("Doubles: Fred, Alice, TBD, maybe you?");
-  expect(texts("doubles", [fred, player("Olive", "invited"), you])).toEqual([
-    "Fred",
-    "Olive?",
-    "TBD",
-    "Maybe you?",
-  ]);
+  expect(texts("doubles", [fred, player("Olive", "invited"), you])).toEqual(["Fred", "Olive", "open", "Lee"]);
 });
 
 test("either keeps the person who looks in the first two places", () => {
-  const players = [fred, player("Olive", "invited"), you];
-  expect(places("either", players).places).toEqual([
-    { kind: "player", text: "Fred", ifDoubles: false },
-    { kind: "you", text: "Maybe you?", ifDoubles: false },
-    { kind: "invited", text: "Olive?", ifDoubles: true },
-    { kind: "open", text: "TBD if doubles", ifDoubles: true },
+  const olive = player("Olive", "invited");
+  expect(places("either", [fred, olive, you]).places).toEqual([
+    { kind: "player", player: fred, ifDoubles: false },
+    { kind: "you", player: you, ifDoubles: false },
+    { kind: "invited", player: olive, ifDoubles: true },
+    { kind: "open", player: null, ifDoubles: true },
   ]);
+  expect(texts("either", [fred, olive, you])).toEqual(["Fred", "Lee", "Olive", "open"]);
+  expect(texts("either", [fred, { ...you, status: "confirmed" }]).slice(0, 2)).toEqual(["Fred", "Lee"]);
   expect(placesText("either", [fred, you])).toBe("Singles or doubles: Fred, maybe you?");
 });
 
@@ -82,7 +84,7 @@ test("an answer puts the person after those who are in, and before the others", 
 });
 
 test("someone who cannot make it has no place", () => {
-  expect(texts("singles", [fred, player("Olive", "declined")])).toEqual(["Fred", "TBD"]);
+  expect(texts("singles", [fred, player("Olive", "declined")])).toEqual(["Fred", "open"]);
 });
 
 test("the buttons fit the answer so far, and offer the waitlist when it is full", () => {
@@ -133,4 +135,52 @@ test("the small court says who plays, who waits and what the court is", () => {
   expect(markOf("booked", "doubles", yes("Fred", "Ana", "Bo", "Kim", "Lee", "Max")).text).toBe(
     "Court booked, 4 of 4 players, 2 waiting",
   );
+});
+
+test("the page says what this person's own answer comes to", () => {
+  const as = (status: Status) => ({ ...you, status });
+  expect(myState("singles", [fred])).toBeNull();
+  expect(myState("singles", [fred, you])).toEqual({ title: "Are you in?" });
+  expect(myState("singles", [fred, as("confirmed")])).toEqual({ title: "You’re in" });
+  expect(myState("singles", [fred, as("declined")])).toEqual({ title: "You can’t make it" });
+  expect(myState("singles", [fred, alice, you])).toEqual({
+    title: "The places are taken",
+    detail: "You’d be first on the waitlist.",
+  });
+  expect(myState("singles", [fred, alice, gus, you])?.detail).toBe("You’d be number 2 on the waitlist.");
+  expect(myState("singles", [fred, alice, as("confirmed")])).toEqual({ title: "First on the waitlist" });
+  expect(myState("singles", [fred, alice, gus, as("confirmed")])).toEqual({
+    title: "Number 2 on the waitlist",
+  });
+});
+
+test("the page says how many can still play, and what the maker still has to fill", () => {
+  const zoe = player("Zoe", "invited");
+  expect(roomText("doubles", [fred, zoe])).toBe("3 places open");
+  expect(roomText("singles", [fred])).toBe("1 place open");
+  expect(roomText("singles", [fred, alice, gus])).toBe("Full");
+  // "Either" can begin with two.
+  expect(roomText("either", [fred])).toBe("1 place open");
+  expect(roomText("either", [fred, alice])).toBe("2 more for doubles");
+  expect(roomText("either", [fred, alice, gus])).toBe("1 place open");
+
+  expect(placesToFill("doubles", [fred, zoe])).toEqual({ title: "2 places open", wanted: true });
+  expect(placesToFill("singles", [fred, zoe])).toEqual({ title: "Waiting for answers", wanted: false });
+  expect(placesToFill("singles", [fred, alice])).toEqual({ title: "Everyone’s in", wanted: false });
+  expect(placesToFill("either", [fred, alice])).toEqual({ title: "2 more for doubles", wanted: false });
+});
+
+test("the others are in one line for each answer", () => {
+  const zoe = player("Zoe", "invited");
+  const max = player("Max", "declined");
+  expect(groups("singles", [fred, alice, gus, zoe, you, max])).toEqual({
+    playing: [fred, alice],
+    waiting: [gus],
+    invited: [zoe],
+    declined: [max],
+  });
+  const waiting = player("Lee", "confirmed", true);
+  expect(groups("singles", [fred, alice, waiting]).waiting, "with their own place in line").toEqual([
+    waiting,
+  ]);
 });

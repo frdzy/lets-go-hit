@@ -2,7 +2,8 @@ import { createFileRoute, Link, useHydrated, useLocation } from "@tanstack/react
 import { useEffect, useState } from "react";
 import { answersFor, arrange, gameName, type Answer } from "../../lib/places.ts";
 import { CourtLine } from "../components/court-line.tsx";
-import { Court } from "../components/court.tsx";
+import { Who } from "../components/players.tsx";
+import { SmallCourt } from "../components/small-court.tsx";
 import { Time } from "../components/time.tsx";
 import {
   Busy,
@@ -86,15 +87,20 @@ function Invite({ secret }: { secret: string }) {
   return (
     <>
       <Heading title={`${nameOr(invite.createdBy)} invited you to play ${gameName(format)}`} />
-      <div className="mb-6">
-        <p className="font-medium">
-          <Time at={beginTimestamp} until={endTimestamp} />
-        </p>
-        <p className="break-words">
-          <CourtLine court={court} begin={beginTimestamp} />
-        </p>
+      <div className="mb-6 flex items-center gap-4">
+        <SmallCourt court={court} format={format} players={players} className="w-16" />
+        <div className="min-w-0">
+          <p className="font-medium">
+            <Time at={beginTimestamp} until={endTimestamp} />
+          </p>
+          <p className="break-words">
+            <CourtLine court={court} begin={beginTimestamp} />
+          </p>
+        </div>
       </div>
-      <Court kind={court.kind} format={format} players={players} />
+      <div className="mb-8">
+        <Who format={format} players={players} />
+      </div>
       <p role="status" className="mb-4 font-medium empty:hidden">
         {said}
       </p>

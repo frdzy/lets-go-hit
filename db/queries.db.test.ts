@@ -52,7 +52,15 @@ test("a new schedule has its maker as a confirmed player, and its court", () =>
       endTimestamp: null,
       mine: true,
       createdBy: "Olive",
-      court: { kind: "booked", id: court, name: "Made-up Park", beginTimestamp: begin, endTimestamp: later },
+      court: {
+        kind: "booked",
+        id: court,
+        name: "Made-up Park",
+        address: null,
+        beginTimestamp: begin,
+        endTimestamp: later,
+        bookedBy: { name: "Olive", me: true, organizer: true },
+      },
     });
     expect(schedule!.players).toContainEqual(
       expect.objectContaining({ name: "Olive", me: true, status: "confirmed" }),
@@ -71,6 +79,21 @@ test("the people on a schedule see it, its court and each other's names", () =>
       ]);
       expect(await queries.listSchedules(db, person, "myUpcoming")).toEqual([found]);
     }
+  }));
+
+test("a session says who booked its court, also when that is not its maker", () =>
+  withTestDb(async (db) => {
+    const { gus, sam, schedule } = await setUp(db);
+    const bookedBy = async () => {
+      const { court } = (await queries.findSchedule(db, gus, schedule))!;
+      return court.kind === "booked" && court.bookedBy;
+    };
+    expect(await bookedBy()).toEqual({ name: "Olive", me: false, organizer: true });
+    // The app saves the maker today, but the old one may have saved someone else.
+    await db.update(reservations).set({ byUserId: sam });
+    expect(await bookedBy()).toEqual({ name: "Sam", me: false, organizer: false });
+    await db.update(reservations).set({ byUserId: gus });
+    expect(await bookedBy()).toEqual({ name: "Gus", me: true, organizer: false });
   }));
 
 test("the page shows an answer in the order that the server gives after it", () =>
@@ -178,7 +201,7 @@ test("the court goes from booked to a walk-on to none, and back", () =>
       { ...first, beginTimestamp: later, endTimestamp: later },
     ]);
     expect(await save({ kind: "walkOn", courtLocationId: court })).toEqual({
-      court: { kind: "walkOn", id: court, name: "Made-up Park" },
+      court: { kind: "walkOn", id: court, name: "Made-up Park", address: null },
       reservations: [],
     });
     expect(await queries.deleteCourt(db, olive, court), "a court for a walk-on stays").toBe(false);

@@ -1,8 +1,9 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { DeleteButton } from "../components/delete-button.tsx";
 import { ScheduleForm } from "../components/schedule-form.tsx";
 import { Heading } from "../components/ui.tsx";
 import { getCourts } from "../server/courts.functions.ts";
-import { getSchedule } from "../server/schedules.functions.ts";
+import { deleteSchedule, getSchedule } from "../server/schedules.functions.ts";
 import { getTeams } from "../server/teams.functions.ts";
 
 export const Route = createFileRoute("/schedules/$id/edit")({
@@ -20,10 +21,14 @@ export const Route = createFileRoute("/schedules/$id/edit")({
     },
   },
   component: function EditSession() {
+    const data = Route.useLoaderData();
     return (
       <>
         <Heading title="Edit session" />
-        <ScheduleForm {...Route.useLoaderData()} />
+        <ScheduleForm {...data} />
+        <div className="mt-8 border-t border-current/15 pt-8">
+          <DeleteButton id={data.schedule.id} name="this session" list="/" action={deleteSchedule} />
+        </div>
       </>
     );
   },

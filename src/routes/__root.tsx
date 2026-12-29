@@ -37,9 +37,16 @@ function Root() {
       </head>
       <body>
         <ChangesProvider>
-          <div className="mx-auto max-w-2xl px-4">
-            <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4">
-              <Link to="/" className="text-lg font-semibold">
+          {/*
+           * Two pages mark themselves. The calendar pins the header. The page of a session has a way back in
+           * place of the header, and its own frame, because its lines go from side to side.
+           */}
+          <div className="group mx-auto max-w-2xl px-4 has-[[data-session]]:max-w-none has-[[data-session]]:px-0">
+            <header
+              // The look of `pinned` in ui.tsx, only on the calendar
+              className="top-0 z-1 flex h-18 items-center justify-between gap-x-6 bg-white group-has-[[data-calendar]]:tall:sticky group-has-[[data-session]]:hidden dark:bg-neutral-950"
+            >
+              <Link to="/" className="shrink-0 text-lg font-semibold">
                 Let’s Go Play 🎾
               </Link>
               {me ? (
@@ -58,7 +65,7 @@ function Root() {
               )}
             </header>
             {me && (
-              <nav className="flex flex-wrap gap-1 border-b border-current/15 pb-3">
+              <nav className="flex flex-wrap gap-1 border-b border-current/15 pb-3 group-has-[[data-session]]:hidden">
                 <Link
                   to="/"
                   activeOptions={{ exact: true, includeSearch: false }}
@@ -75,7 +82,7 @@ function Root() {
                 </Link>
               </nav>
             )}
-            <main className="py-8">
+            <main className="py-8 group-has-[[data-session]]:py-0">
               <Outlet />
             </main>
           </div>

@@ -47,7 +47,7 @@ Use the `ship` skill to send finished work.
 ## Look
 - No gray explanation text.
 - Add a tooltip only for something advanced that people cannot guess.
-- One look for each meaning, see `src/components/ui.tsx`. Filled or with a border: it does something. Underlined: it opens another page. Tinted: the page that is open now, or the choice that is on. The places on a court and the days of the calendar are the exceptions, see `src/components/court.tsx` and `src/components/weeks.tsx`.
+- One look for each meaning, see `src/components/ui.tsx`. Black or with a border: it does something. Underlined: it opens another page, or what the person can do about a player. Tinted green: the page that is open now, the choice that is on, or today. A session is always the small court, without words on it, see `src/components/small-court.tsx`. The days of the calendar are the exception, see `src/components/weeks.tsx`.
 
 ## Web app
 TanStack Start on Cloudflare Workers, with React, Tailwind and Drizzle.

@@ -29,53 +29,57 @@ export function arrange<T extends { status: Status }>(format: Format, players: T
   return { playing: confirmed.slice(0, size), waiting: confirmed.slice(size) };
 }
 
-export type Place = {
+export type Place<T extends Player = Player> = {
   kind: "player" | "you" | "invited" | "open";
-  text: string;
+  /** Null for an open place. */
+  player: T | null;
   /** Needed only when they play doubles. */
   ifDoubles: boolean;
 };
 
 /** One place for each player on the court. "Either" becomes doubles when a third player confirms. */
-export function places(format: Format, players: Player[]): { format: Format; places: Place[] } {
+export function places<T extends Player>(
+  format: Format,
+  players: T[],
+): { format: Format; places: Place<T>[] } {
   const { playing } = arrange(format, players);
   const now = format === "either" && playing.length > 2 ? "doubles" : format;
   const size = now === "singles" ? 2 : 4;
   const invited = players.filter(({ status }) => status === "invited");
 
-  const you: Omit<Place, "ifDoubles">[] =
-    playing.length < size && invited.some(({ me }) => me) ? [{ kind: "you", text: "Maybe you?" }] : [];
-  const others: Omit<Place, "ifDoubles">[] = invited
+  type Taken = Omit<Place<T>, "ifDoubles">;
+  const you: Taken[] = invited
+    .filter(({ me }) => me)
+    .slice(0, playing.length < size ? 1 : 0)
+    .map((player) => ({ kind: "you", player }));
+  const others: Taken[] = invited
     .filter(({ me }) => !me)
     .slice(0, size - playing.length - you.length)
-    .map(({ name }) => ({ kind: "invited", text: `${nameOr(name)}?` }));
-  const open: Omit<Place, "ifDoubles">[] = Array.from(
-    { length: size - playing.length - you.length - others.length },
-    () => ({ kind: "open", text: "TBD" }),
-  );
-  const taken = playing.map(({ name }) => ({ kind: "player" as const, text: nameOr(name) }));
+    .map((player) => ({ kind: "invited", player }));
+  const open: Taken[] = Array.from({ length: size - playing.length - you.length - others.length }, () => ({
+    kind: "open",
+    player: null,
+  }));
+  const taken: Taken[] = playing.map((player) => ({ kind: "player", player }));
   // With "either", the person who looks must be in the two places that count for singles too.
   const all =
     now === "either" ? [...taken, ...you, ...others, ...open] : [...taken, ...others, ...open, ...you];
   return {
     format: now,
-    places: all.map((place, index) => {
-      const ifDoubles = now === "either" && index >= 2;
-      return {
-        ...place,
-        ifDoubles,
-        text: ifDoubles && place.kind === "open" ? "TBD if doubles" : place.text,
-      };
-    }),
+    places: all.map((place, index) => ({ ...place, ifDoubles: now === "either" && index >= 2 })),
   };
 }
 
-/** The same in one line, such as "Doubles: Fred, Alice, TBD, maybe you?". */
+/** All places in one line for an email, such as "Doubles: Fred, Alice, TBD, maybe you?". */
 export function placesText(format: Format, players: Player[]) {
   const court = places(format, players);
   const names = court.places
     .filter(({ kind, ifDoubles }) => kind !== "open" || !ifDoubles)
-    .map(({ kind, text }) => (kind === "you" ? "maybe you?" : text));
+    .map(({ kind, player }) => {
+      if (!player) return "TBD";
+      if (kind === "you") return "maybe you?";
+      return kind === "invited" ? `${nameOr(player.name)}?` : nameOr(player.name);
+    });
   return `${formatName[court.format]}: ${names.join(", ")}`;
 }
 
@@ -117,6 +121,57 @@ export function statusText<T extends Player>(format: Format, players: T[], playe
   const place = arrange(format, players).waiting.indexOf(player);
   if (place >= 0) return `number ${place + 1} on the waitlist`;
   return { confirmed: "confirmed", invited: "invited", declined: "can’t make it" }[player.status];
+}
+
+const inLine = (number: number) => (number === 1 ? "First" : `Number ${number}`);
+
+/** What the page says to this person about their own answer. Null for someone who is not a player. */
+export function myState(format: Format, players: Player[]): { title: string; detail?: string } | null {
+  const me = players.find((player) => player.me);
+  if (!me) return null;
+  if (me.status === "declined") return { title: "You can’t make it" };
+  const place =
+    arrange(format, withAnswer(players, "confirmed")).waiting.findIndex((player) => player.me) + 1;
+  if (me.status === "invited")
+    return place
+      ? { title: "The places are taken", detail: `You’d be ${inLine(place).toLowerCase()} on the waitlist.` }
+      : { title: "Are you in?" };
+  return { title: place ? `${inLine(place)} on the waitlist` : "You’re in" };
+}
+
+const count = (open: number) => `${open} ${open === 1 ? "place" : "places"} open`;
+
+/** How many can still play. "Either" can begin with two, so the others are extra. */
+export function roomText(format: Format, players: Player[]) {
+  const { playing } = arrange(format, players);
+  if (format === "either" && playing.length === 2) return "2 more for doubles";
+  const size = format === "singles" || (format === "either" && playing.length < 2) ? 2 : 4;
+  return playing.length < size ? count(size - playing.length) : "Full";
+}
+
+/** What the maker of a session still has to do for its places. */
+export function placesToFill(format: Format, players: Player[]): { title: string; wanted: boolean } {
+  const room = roomText(format, players);
+  if (room === "Full") return { title: "Everyone’s in", wanted: false };
+  if (format === "either" && arrange(format, players).playing.length === 2)
+    return { title: room, wanted: false };
+  const open = places(format, players).places.filter(({ kind, ifDoubles }) => kind === "open" && !ifDoubles);
+  return open.length
+    ? { title: count(open.length), wanted: true }
+    : { title: "Waiting for answers", wanted: false };
+}
+
+/**
+ * The players in the groups that a page lists. The person who looks reads their own answer elsewhere, so
+ * "invited" and "declined" have only the others.
+ */
+export function groups<T extends Player>(format: Format, players: T[]) {
+  const others = players.filter(({ me }) => !me);
+  return {
+    ...arrange(format, players),
+    invited: others.filter(({ status }) => status === "invited"),
+    declined: others.filter(({ status }) => status === "declined"),
+  };
 }
 
 export type CourtKind = "needed" | "booked" | "walkOn";

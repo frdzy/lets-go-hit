@@ -125,6 +125,37 @@ test("someone new is in line from their own yes, and sees no names until someone
     expect(names(after)).toEqual(["Olive", "Gus", "Cap"]);
   }));
 
+test("someone who sees no names does not learn who booked the court", () =>
+  withTestDb(async (db) => {
+    const { olive, gus, team, schedule, secret } = await setUp(db);
+    await queries.addCourt(db, olive, { name: "Made-up Park", address: "1 Made-up Road", notes: null });
+    const [court] = await queries.listCourts(db, olive);
+    await queries.updateSchedule(db, olive, schedule, {
+      ...input,
+      teamId: team,
+      court: {
+        kind: "booked",
+        courtLocationId: court!.id,
+        beginTimestamp: begin,
+        endTimestamp: new Date(begin.getTime() + 60 * 60 * 1000),
+      },
+    });
+    const bookedUntil = { name: "Made-up Park", endTimestamp: new Date("2100-01-01T19:00:00Z") };
+
+    const link = await queries.findGroupLink(db, gus, secret);
+    expect(link).toMatchObject({ court: bookedUntil });
+    expect(JSON.stringify(link)).not.toMatch(/Olive|Road|bookedBy/);
+
+    await queries.joinWithGroupLink(db, gus, secret);
+    const before = await queries.findSchedule(db, gus, schedule);
+    expect(before!.court).toMatchObject({ ...bookedUntil, address: "1 Made-up Road", bookedBy: null });
+    expect(JSON.stringify(before)).not.toContain("Olive");
+
+    await queries.sayYes(db, olive, schedule, (await rowOf(db, schedule, gus))!.id, false);
+    const after = await queries.findSchedule(db, gus, schedule);
+    expect(after!.court).toMatchObject({ bookedBy: { name: "Olive", me: false, organizer: true } });
+  }));
+
 test("a yes counts for one session, and only the captain can add the person to the team", () =>
   withTestDb(async (db) => {
     const { cap, olive, gus, team, schedule, secret } = await setUp(db);

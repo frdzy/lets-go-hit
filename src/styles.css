@@ -1,8 +1,24 @@
 @import "tailwindcss";
 
+/* High enough for the parts that stay in place while a page scrolls */
+@custom-variant tall {
+  @media (min-height: 34rem) {
+    @slot;
+  }
+}
+
 @layer base {
   body {
     @apply bg-white text-neutral-950 antialiased dark:bg-neutral-950 dark:text-neutral-50;
+  }
+  /* What a link or a Tab key leads to must not be under the parts that stay in place. */
+  html:has([data-calendar]) {
+    @variant tall {
+      scroll-padding-top: 14.5rem;
+    }
+  }
+  html:has([data-session]) {
+    scroll-padding-block: 4.5rem 7rem;
   }
   button {
     @apply cursor-pointer;
