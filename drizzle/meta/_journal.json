@@ -50,6 +50,13 @@
       "when": 1798480942471,
       "tag": "0006_drop_redwood_leftovers",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798481219202,
+      "tag": "0007_whatsapp",
+      "breakpoints": true
     }
   ]
 }

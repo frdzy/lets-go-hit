@@ -28,8 +28,11 @@ import {
   reservations,
   schedules,
   teamMembers,
+  teamPhones,
   teams,
   users,
+  whatsappMessages,
+  whatsappPeople,
 } from "./schema.ts";
 
 /**
@@ -48,6 +51,8 @@ import {
  *   its schedules.
  * - A schedule of a team: someone who is not on the team sees no names, also after joining with the
  *   link, until the creator or the captain says yes. That yes is for one schedule.
+ * - Someone on WhatsApp: answers only for themselves, and only Meta can say who writes. A number is
+ *   for the captain, and for whoever is asked to say yes to it.
  *
  * Every query takes the database first, so tests can pass a transaction, and then the person who asks.
  * A change returns false when the record does not exist or is not that person's.
@@ -227,6 +232,19 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
     .where(which)
     .orderBy(asc(schedules.beginTimestamp), schedules.id);
 
+  const listed = db
+    .select({ one: sql`1` })
+    .from(teamPhones)
+    .where(
+      and(
+        eq(teamPhones.teamId, schedules.teamId),
+        or(
+          eq(teamPhones.whatsappPersonId, confirmations.whatsappPersonId),
+          eq(teamPhones.phone, whatsappPeople.phone),
+        ),
+      ),
+    );
+
   // Those who confirmed come first, in the order in which they did.
   const players = await db
     .select({
@@ -239,7 +257,9 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       email: invitations.email,
       sent: invitations.sent,
       waits: confirmations.waitsForYes,
-      onTeam: isNotNull(teamMembers.id).mapWith(Boolean),
+      onWhatsApp: isNotNull(whatsappPeople.id).mapWith(Boolean),
+      phone: whatsappPeople.phone,
+      onTeam: sql<boolean>`${or(isNotNull(teamMembers.id), exists(listed))}`,
     })
     .from(confirmations)
     .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
@@ -248,6 +268,7 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       and(eq(teamMembers.teamId, schedules.teamId), eq(teamMembers.userId, confirmations.playerId)),
     )
     .leftJoin(users, eq(users.id, confirmations.playerId))
+    .leftJoin(whatsappPeople, eq(whatsappPeople.id, confirmations.whatsappPersonId))
     .leftJoin(invitations, eq(invitations.confirmationId, confirmations.id))
     .where(
       and(
@@ -285,19 +306,27 @@ async function readSchedules(db: Db, userId: string, which: SQL | undefined) {
       const captain = captainId === userId;
       const all = players
         .filter((each) => each.scheduleId === schedule.id)
-        .map(({ id, playerId, accountName, guestName, status, email, sent, waits, onTeam }) => ({
-          id,
-          name: nameOf(guestName, accountName, statusOf(status)),
-          me: playerId !== null && playerId === userId,
-          status: statusOf(status),
-          invitation: mine && email !== null ? { email, sent: sent ?? false } : null,
-          waits,
-          /**
-           * True when this person, as the captain, can add the player to the team. Not before the
-           * player's answer, because it would tell which addresses have an account.
-           */
-          canAdd: captain && playerId !== null && !onTeam && statusOf(status) !== "invited",
-        }));
+        .map(
+          ({ playerId, accountName, guestName, status, email, sent, onWhatsApp, phone, onTeam, ...each }) => {
+            /**
+             * True when this person, as the captain, can add the player to the team. Not before the
+             * player's answer, because it would tell which addresses have an account.
+             */
+            const canAdd =
+              captain && (playerId !== null || onWhatsApp) && !onTeam && statusOf(status) !== "invited";
+            return {
+              id: each.id,
+              name: nameOf(guestName, accountName, statusOf(status)),
+              me: playerId !== null && playerId === userId,
+              status: statusOf(status),
+              invitation: mine && email !== null ? { email, sent: sent ?? false } : null,
+              waits: each.waits,
+              canAdd,
+              /** Shows who this is to the one who says yes, because people choose their own name. */
+              phone: canAdd || (mine && each.waits) ? phone : null,
+            };
+          },
+        );
       const namesHidden = !mine && !captain && all.some(({ me, waits }) => me && waits);
       const bookedBy =
         booker && !namesHidden
@@ -489,13 +518,12 @@ export async function removePlayer(db: Db, userId: string, scheduleId: string, i
       : eq(confirmations.waitsForYes, true),
   );
   const [gone] = await db.delete(confirmations).where(player).returning();
-  if (gone?.playerId)
+  const who = gone?.playerId ?? gone?.whatsappPersonId;
+  if (who)
     await db
       .update(schedules)
-      .set({ groupLinkRemoved: sql`array_append(${schedules.groupLinkRemoved}, ${gone.playerId})` })
-      .where(
-        and(eq(schedules.id, scheduleId), not(arrayContains(schedules.groupLinkRemoved, [gone.playerId]))),
-      );
+      .set({ groupLinkRemoved: sql`array_append(${schedules.groupLinkRemoved}, ${who})` })
+      .where(and(eq(schedules.id, scheduleId), not(arrayContains(schedules.groupLinkRemoved, [who]))));
   return !!gone;
 }
 
@@ -742,7 +770,7 @@ export const makeGroupLink = (
   userId: string,
   scheduleId: string,
   timeZone: string,
-): Promise<{ refused: "over" | "links" } | { secret: string } | null> =>
+): Promise<{ refused: "over" | "links" } | { secret: string; forTeam: boolean } | null> =>
   db.transaction(async (tx) => {
     const [schedule] = await tx.select().from(schedules).where(ownSchedule(userId, scheduleId)).for("update");
     if (!schedule) return null;
@@ -756,7 +784,7 @@ export const makeGroupLink = (
         groupLinkTimeZone: timeZone,
       })
       .where(eq(schedules.id, scheduleId));
-    return { secret };
+    return { secret, forTeam: schedule.teamId !== null };
   });
 
 /** All links of the schedule. Those who joined stay. */
@@ -790,12 +818,36 @@ export async function findGroupLink(db: Db, userId: string | null, secret: strin
   return { kind: "open" as const, ...details, players };
 }
 
+type Refused = { refused: "gone" | "removed" | "crowded" };
+/** `firstToWait` is the player, when they now wait for a yes and nobody did before. */
+type InLine = { scheduleId: string; firstToWait?: string };
 export type Joined =
-  /** `firstToWait` when this person now waits for a yes, and nobody did before. */
-  | { scheduleId: string; firstToWait?: true }
-  | { refused: "gone" | "removed" | "crowded" }
+  | InLine
+  | Refused
   /** The creator typed this name for someone. Only the person who joins knows if it is them. */
   | { sameName: string; createdBy: string };
+
+type NewPlayer = Pick<
+  typeof confirmations.$inferInsert,
+  "playerId" | "whatsappPersonId" | "guestName" | "waitsForYes"
+>;
+
+/** Puts someone at the end of the line. The caller holds the schedule, so nobody else can join meanwhile. */
+async function getInLine(tx: Db, scheduleId: string, player: NewPlayer) {
+  if ((await tx.$count(confirmations, eq(confirmations.scheduleId, scheduleId))) >= groupLinkLimits.players)
+    return { refused: "crowded" as const };
+  const waiting = and(
+    eq(confirmations.scheduleId, scheduleId),
+    eq(confirmations.waitsForYes, true),
+    eq(confirmations.status, "confirmed"),
+  );
+  const isFirst = player.waitsForYes && (await tx.$count(confirmations, waiting)) === 0;
+  const [added] = await tx
+    .insert(confirmations)
+    .values({ ...player, scheduleId, status: "confirmed", confirmedAt: clock })
+    .returning({ id: confirmations.id });
+  return { scheduleId, id: added!.id, ...(isFirst && { firstToWait: added!.id }) };
+}
 
 /** Two people who join one schedule take turns, so one person cannot get two places. */
 export const joinWithGroupLink = (
@@ -825,6 +877,7 @@ export const joinWithGroupLink = (
           and(
             eq(confirmations.scheduleId, scheduleId),
             isNull(confirmations.playerId),
+            isNull(confirmations.whatsappPersonId),
             isNull(invitations.id),
           ),
         )
@@ -844,18 +897,10 @@ export const joinWithGroupLink = (
       }
     }
 
-    if ((await tx.$count(confirmations, eq(confirmations.scheduleId, scheduleId))) >= groupLinkLimits.players)
-      return { refused: "crowded" };
-    const waiting = and(
-      eq(confirmations.scheduleId, scheduleId),
-      eq(confirmations.waitsForYes, true),
-      eq(confirmations.status, "confirmed"),
-    );
-    const firstToWait = waitsForYes && (await tx.$count(confirmations, waiting)) === 0;
-    await tx
-      .insert(confirmations)
-      .values({ scheduleId, playerId: userId, status: "confirmed", confirmedAt: clock, waitsForYes });
-    return firstToWait ? { scheduleId, firstToWait } : { scheduleId };
+    const joined = await getInLine(tx, scheduleId, { playerId: userId, waitsForYes });
+    if ("refused" in joined) return joined;
+    const { id: _, ...inLine } = joined;
+    return inLine;
   });
 
 /* Teams */
@@ -886,7 +931,10 @@ export async function listTeams(db: Db, userId: string) {
   return rows.map(({ captainId, ...team }) => ({ ...team, mine: captainId === userId }));
 }
 
-/** For someone on the team. Only the captain sees who waits for a yes, in the sessions to come. */
+/**
+ * For someone on the team. Only the captain sees phone numbers, and who waits for a yes in the
+ * sessions to come.
+ */
 export async function findTeam(db: Db, userId: string, id: string, now = new Date()) {
   const team = (await listTeams(db, userId)).find((team) => team.id === id);
   if (!team) return null;
@@ -897,16 +945,23 @@ export async function findTeam(db: Db, userId: string, id: string, now = new Dat
     .innerJoin(users, eq(users.id, teamMembers.userId))
     .where(eq(teamMembers.teamId, id))
     .orderBy(asc(users.name), teamMembers.id);
+  const phones = await db
+    .select({ id: teamPhones.id, name: teamPhones.name, phone: teamPhones.phone })
+    .from(teamPhones)
+    .where(eq(teamPhones.teamId, id))
+    .orderBy(asc(teamPhones.name), teamPhones.id);
   const waiting = team.mine
     ? await db
         .select({
           scheduleId: schedules.id,
           beginTimestamp: schedules.beginTimestamp,
-          names: sql<string[]>`array_agg(${users.name} order by ${confirmations.confirmedAt})`,
+          names: sql<
+            string[]
+          >`array_agg(coalesce(${users.name}, ${confirmations.guestName}) order by ${confirmations.confirmedAt})`,
         })
         .from(schedules)
         .innerJoin(confirmations, eq(confirmations.scheduleId, schedules.id))
-        .innerJoin(users, eq(users.id, confirmations.playerId))
+        .leftJoin(users, eq(users.id, confirmations.playerId))
         .where(
           and(
             eq(schedules.teamId, id),
@@ -918,7 +973,12 @@ export async function findTeam(db: Db, userId: string, id: string, now = new Dat
         .groupBy(schedules.id)
         .orderBy(asc(schedules.beginTimestamp), schedules.id)
     : [];
-  return { ...team, members, waiting };
+  return {
+    ...team,
+    members,
+    phones: phones.map(({ phone, ...person }) => ({ ...person, phone: team.mine ? phone : null })),
+    waiting,
+  };
 }
 
 /** The captain stays. Someone who is removed keeps the sessions that they are in. */
@@ -928,9 +988,48 @@ export async function removeMember(db: Db, userId: string, teamId: string, id: s
   return changed(await db.delete(teamMembers).where(member).returning());
 }
 
+/** Ends the wait of one person in all schedules of a team. Gives the players who waited. */
+async function endWaits(db: Db, teamId: string, person: SQL | undefined) {
+  const ofTeam = db.select({ id: schedules.id }).from(schedules).where(eq(schedules.teamId, teamId));
+  const ended = await db
+    .update(confirmations)
+    .set({ waitsForYes: false })
+    .where(and(person, eq(confirmations.waitsForYes, true), inArray(confirmations.scheduleId, ofTeam)))
+    .returning({ id: confirmations.id });
+  return ended.map(({ id }) => id);
+}
+
+/**
+ * A number that the captain typed. Whoever writes from it on WhatsApp needs no yes, also when they
+ * wait for one already. Gives the players who waited. A number that is there already gets the new name.
+ */
+export const addPhone = (
+  db: Db,
+  userId: string,
+  teamId: string,
+  person: { name: string; phone: string },
+): Promise<string[] | false> =>
+  db.transaction(async (tx) => {
+    if (!(await tx.$count(teams, ownTeam(userId, teamId)))) return false;
+    await tx
+      .insert(teamPhones)
+      .values({ teamId, ...person })
+      .onConflictDoUpdate({ target: [teamPhones.teamId, teamPhones.phone], set: { name: person.name } });
+    const [known] = await tx.select().from(whatsappPeople).where(eq(whatsappPeople.phone, person.phone));
+    return known ? endWaits(tx, teamId, eq(confirmations.whatsappPersonId, known.id)) : [];
+  });
+
+/** As with a member, they keep the sessions that they are in. */
+export async function removePhone(db: Db, userId: string, teamId: string, id: string) {
+  if (!(await db.$count(teams, ownTeam(userId, teamId)))) return false;
+  const phone = and(eq(teamPhones.id, id), eq(teamPhones.teamId, teamId));
+  return changed(await db.delete(teamPhones).where(phone).returning());
+}
+
 /**
  * The yes of the creator or the captain, for one schedule. The place does not change, because the
  * person has been in line since their own yes. Only the captain can add them to the team with it.
+ * Gives the players who no longer wait, or false when this person may not say yes.
  */
 export const sayYes = (
   db: Db,
@@ -938,27 +1037,39 @@ export const sayYes = (
   scheduleId: string,
   id: string,
   toTeam: boolean,
-): Promise<boolean> =>
+): Promise<string[] | false> =>
   db.transaction(async (tx) => {
     if (toTeam) return addToTeam(tx, userId, scheduleId, id);
     if (!(await ownsSchedule(tx, userId, scheduleId)) && !(await leadsSchedule(tx, userId, scheduleId)))
       return false;
-    return changed(
-      await tx
-        .update(confirmations)
-        .set({ waitsForYes: false })
-        .where(and(eq(confirmations.id, id), eq(confirmations.scheduleId, scheduleId)))
-        .returning(),
-    );
+    const player = and(eq(confirmations.id, id), eq(confirmations.scheduleId, scheduleId));
+    if (!(await tx.$count(confirmations, player))) return false;
+    const ended = await tx
+      .update(confirmations)
+      .set({ waitsForYes: false })
+      .where(and(player, eq(confirmations.waitsForYes, true)))
+      .returning({ id: confirmations.id });
+    return ended.map(({ id }) => id);
   });
 
-/** Someone on the team needs no yes, so this ends the wait in all its schedules. */
-export const addToTeam = (db: Db, userId: string, scheduleId: string, id: string): Promise<boolean> =>
+/** Someone on the team needs no yes, so this ends the wait in all its schedules. As with `sayYes`. */
+export const addToTeam = (
+  db: Db,
+  userId: string,
+  scheduleId: string,
+  id: string,
+): Promise<string[] | false> =>
   db.transaction(async (tx) => {
     const [player] = await tx
-      .select({ userId: confirmations.playerId, teamId: schedules.teamId })
+      .select({
+        userId: confirmations.playerId,
+        name: confirmations.guestName,
+        whatsapp: { id: whatsappPeople.id, phone: whatsappPeople.phone },
+        teamId: schedules.teamId,
+      })
       .from(confirmations)
       .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
+      .leftJoin(whatsappPeople, eq(whatsappPeople.id, confirmations.whatsappPersonId))
       .where(
         and(
           eq(confirmations.id, id),
@@ -967,40 +1078,189 @@ export const addToTeam = (db: Db, userId: string, scheduleId: string, id: string
           captain(tx, userId),
         ),
       );
-    if (!player?.userId || !player.teamId) return false;
+    if (!player?.teamId) return false;
+    const { userId: account, whatsapp, teamId } = player;
+    if (account) {
+      await tx.insert(teamMembers).values({ teamId, userId: account }).onConflictDoNothing();
+      return endWaits(tx, teamId, eq(confirmations.playerId, account));
+    }
+    if (!whatsapp) return false;
+    const { id: whatsappPersonId, phone } = whatsapp;
     await tx
-      .insert(teamMembers)
-      .values({ teamId: player.teamId, userId: player.userId })
+      .insert(teamPhones)
+      .values({ teamId, name: player.name ?? "", ...(phone ? { phone } : { whatsappPersonId }) })
       .onConflictDoNothing();
-    const ofTeam = tx.select({ id: schedules.id }).from(schedules).where(eq(schedules.teamId, player.teamId));
-    await tx
-      .update(confirmations)
-      .set({ waitsForYes: false })
-      .where(and(eq(confirmations.playerId, player.userId), inArray(confirmations.scheduleId, ofTeam)));
-    return true;
+    return endWaits(tx, teamId, eq(confirmations.whatsappPersonId, whatsappPersonId));
   });
 
-/** Where to tell the creator that this person waits for a yes. Null when it is one email too many. */
-export const noteWaiting = (db: Db, scheduleId: string, userId: string) =>
+/** Where to tell the creator that this player waits for a yes. Null when it is one email too many. */
+export const noteWaiting = (db: Db, id: string) =>
   db.transaction(async (tx) => {
     const [found] = await tx
       .select({
         by: schedules.createdByUserId,
+        scheduleId: schedules.id,
         email: creators.email,
         timeZone: schedules.groupLinkTimeZone,
         beginTimestamp: schedules.beginTimestamp,
-        name: users.name,
+        name: sql<string>`coalesce(${users.name}, ${confirmations.guestName}, '')`,
         team: teams.name,
       })
       .from(confirmations)
       .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
       .innerJoin(teams, eq(teams.id, schedules.teamId))
       .innerJoin(creators, eq(creators.id, schedules.createdByUserId))
-      .innerJoin(users, eq(users.id, confirmations.playerId))
-      .where(and(eq(schedules.id, scheduleId), eq(confirmations.playerId, userId)));
+      .leftJoin(users, eq(users.id, confirmations.playerId))
+      .where(eq(confirmations.id, id));
     if (!found) return null;
     const { by, timeZone, ...rest } = found;
     await waitForTurn(tx, by);
-    if (await countEmail(tx, by, scheduleId, rest.email, "waits")) return null;
+    if (await countEmail(tx, by, rest.scheduleId, rest.email, "waits")) return null;
     return { ...rest, timeZone: timeZone ?? "UTC" };
   });
+
+/* WhatsApp */
+
+/** Meta sends a message again for up to 7 days when it got no answer. */
+const messagesKeptFor = 8 * day;
+
+/** False for a message that the app has seen already. */
+export async function isNewMessage(db: Db, id: string) {
+  await db
+    .delete(whatsappMessages)
+    .where(lt(whatsappMessages.createdAt, new Date(Date.now() - messagesKeptFor)));
+  return changed(await db.insert(whatsappMessages).values({ id }).onConflictDoNothing().returning());
+}
+
+/** After a failure, so that Meta's next try counts. */
+export async function forgetMessage(db: Db, id: string) {
+  await db.delete(whatsappMessages).where(eq(whatsappMessages.id, id));
+}
+
+/** Who wrote, as Meta says it. At least one of the first two is there. */
+export type Writer = { phone: string | null; metaUserId: string | null; name: string };
+export type WhatsAppPerson = typeof whatsappPeople.$inferSelect;
+
+/** Finds the person who wrote just now, or makes a new one. */
+export const knowWriter = (db: Db, { phone, metaUserId, name }: Writer): Promise<WhatsAppPerson> =>
+  db.transaction(async (tx) => {
+    // Two first messages at once would make one person twice.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('whatsapp person'))`);
+    const find = async (which: SQL) => (await tx.select().from(whatsappPeople).where(which))[0];
+    const byId = metaUserId ? await find(eq(whatsappPeople.metaUserId, metaUserId)) : undefined;
+    const byPhone = phone ? await find(eq(whatsappPeople.phone, phone)) : undefined;
+    // Meta gives a new ID with a new number. So another ID at this number is another person now.
+    const sameNumber = byPhone && !(metaUserId && byPhone.metaUserId) ? byPhone : undefined;
+    const known = byId ?? sameNumber;
+    if (phone && byPhone && byPhone.id !== known?.id)
+      await tx.update(whatsappPeople).set({ phone: null }).where(eq(whatsappPeople.id, byPhone.id));
+    const [person] = known
+      ? await tx
+          .update(whatsappPeople)
+          .set({
+            name,
+            lastWroteAt: clock,
+            // A message without one of them does not mean that it is gone.
+            phone: phone ?? known.phone,
+            metaUserId: metaUserId ?? known.metaUserId,
+          })
+          .where(eq(whatsappPeople.id, known.id))
+          .returning()
+      : await tx.insert(whatsappPeople).values({ phone, metaUserId, name, lastWroteAt: clock }).returning();
+    return person!;
+  });
+
+/** The captain's name for someone whom the team knows on WhatsApp. */
+async function nameOnTeam(db: Db, { id, phone }: WhatsAppPerson, teamId: string) {
+  const them = or(eq(teamPhones.whatsappPersonId, id), phone ? eq(teamPhones.phone, phone) : undefined);
+  const [found] = await db
+    .select({ name: teamPhones.name })
+    .from(teamPhones)
+    .where(and(eq(teamPhones.teamId, teamId), them))
+    .orderBy(asc(teamPhones.createdAt))
+    .limit(1);
+  return found?.name ?? null;
+}
+
+/** The same as `joinWithGroupLink`, for someone who sent the link's code in the chat. `id` is the player. */
+export const joinOnWhatsApp = (
+  db: Db,
+  person: WhatsAppPerson,
+  secret: string,
+  now = new Date(),
+): Promise<(InLine & { id: string }) | Refused> =>
+  db.transaction(async (tx) => {
+    const [schedule] = await tx.select().from(schedules).where(withGroupLink(secret, now)).for("update");
+    if (!schedule) return { refused: "gone" };
+    const there = await answerOnWhatsApp(tx, person.id, schedule.id, "confirmed", now);
+    if (there) return { scheduleId: schedule.id, id: there };
+    if (schedule.groupLinkRemoved.includes(person.id)) return { refused: "removed" };
+    const known = schedule.teamId ? await nameOnTeam(tx, person, schedule.teamId) : null;
+    return getInLine(tx, schedule.id, {
+      whatsappPersonId: person.id,
+      guestName: known ?? person.name,
+      waitsForYes: schedule.teamId !== null && known === null,
+    });
+  });
+
+/** Gives the player, or null when this person is not on the schedule or it has begun. */
+export async function answerOnWhatsApp(
+  db: Db,
+  personId: string,
+  scheduleId: string,
+  answer: Answer,
+  now = new Date(),
+) {
+  const toCome = db
+    .select({ id: schedules.id })
+    .from(schedules)
+    .where(and(eq(schedules.id, scheduleId), gt(schedules.beginTimestamp, now)));
+  const [player] = await db
+    .update(confirmations)
+    .set(answered(answer))
+    .where(and(eq(confirmations.whatsappPersonId, personId), inArray(confirmations.scheduleId, toCome)))
+    .returning({ id: confirmations.id });
+  return player?.id ?? null;
+}
+
+/** The player that this person is in the next session that they said yes to. */
+export async function nextOnWhatsApp(db: Db, personId: string, now = new Date()) {
+  const [player] = await db
+    .select({ id: confirmations.id })
+    .from(confirmations)
+    .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
+    .where(
+      and(
+        eq(confirmations.whatsappPersonId, personId),
+        eq(confirmations.status, "confirmed"),
+        gt(schedules.beginTimestamp, now),
+      ),
+    )
+    .orderBy(asc(schedules.beginTimestamp), confirmations.id)
+    .limit(1);
+  return player?.id ?? null;
+}
+
+/**
+ * Where to write to a player on WhatsApp. Null for all other players. `canWrite` is false when Meta
+ * would refuse the message, because they wrote too long ago.
+ */
+export async function whatsappPlayer(db: Db, id: string, now = new Date()) {
+  const [player] = await db
+    .select({
+      id: confirmations.id,
+      scheduleId: schedules.id,
+      to: { phone: whatsappPeople.phone, metaUserId: whatsappPeople.metaUserId },
+      timeZone: sql<string>`coalesce(${schedules.groupLinkTimeZone}, 'UTC')`,
+      isIn: sql<boolean>`${confirmations.status} = 'confirmed'`,
+      canWrite: and(
+        gt(whatsappPeople.lastWroteAt, new Date(now.getTime() - day)),
+        gt(schedules.beginTimestamp, now),
+      )!.mapWith(Boolean),
+    })
+    .from(confirmations)
+    .innerJoin(schedules, eq(schedules.id, confirmations.scheduleId))
+    .innerJoin(whatsappPeople, eq(whatsappPeople.id, confirmations.whatsappPersonId))
+    .where(eq(confirmations.id, id));
+  return player ?? null;
+}

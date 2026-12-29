@@ -60,7 +60,7 @@ export const joinGroup = createServerFn({ method: "POST" })
       if ("scheduleId" in joined) {
         const { scheduleId, firstToWait } = joined;
         log.info("player.joined", { scheduleId, tookOverName: data.is === "same" });
-        if (firstToWait) await tellWaiting(db, scheduleId, user.id);
+        if (firstToWait) await tellWaiting(db, scheduleId, firstToWait);
         return { scheduleId };
       }
       log.info("player.not_joined", { reason: "refused" in joined ? joined.refused : "same_name" });

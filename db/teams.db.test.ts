@@ -118,7 +118,7 @@ test("someone new is in line from their own yes, and sees no names until someone
       expect(await queries.sayYes(db, other, schedule, row, true)).toBe(false);
     }
     const before = (await rowOf(db, schedule, gus))!.confirmedAt;
-    expect(await queries.sayYes(db, olive, schedule, row, false)).toBe(true);
+    expect(await queries.sayYes(db, olive, schedule, row, false)).toBeTruthy();
     expect((await rowOf(db, schedule, gus))!.confirmedAt).toEqual(before);
     const after = await queries.findSchedule(db, gus, schedule);
     expect(after).toMatchObject({ namesHidden: false, createdBy: "Olive" });
@@ -163,7 +163,7 @@ test("a yes counts for one session, and only the captain can add the person to t
     const row = (await rowOf(db, schedule, gus))!.id;
     // The one who made the session cannot add to the team, also not together with the yes.
     expect(await queries.sayYes(db, olive, schedule, row, true)).toBe(false);
-    expect(await queries.sayYes(db, olive, schedule, row, false)).toBe(true);
+    expect(await queries.sayYes(db, olive, schedule, row, false)).toBeTruthy();
 
     const next = (await queries.addSchedule(db, olive, { ...input, teamId: team }))!;
     const nextSecret = await makeLink(db, olive, next);
@@ -178,8 +178,8 @@ test("a yes counts for one session, and only the captain can add the person to t
       ["Gus", true],
     ]);
     expect(await queries.addToTeam(db, olive, schedule, row)).toBe(false);
-    expect(await queries.addToTeam(db, cap, schedule, row)).toBe(true);
-    expect(await queries.addToTeam(db, cap, schedule, row)).toBe(true);
+    expect(await queries.addToTeam(db, cap, schedule, row)).toBeTruthy();
+    expect(await queries.addToTeam(db, cap, schedule, row)).toBeTruthy();
     expect(names(await queries.findSchedule(db, gus, next))).toEqual(["Olive", "Gus"]);
     expect((await queries.findTeam(db, cap, team))!.members.map(({ name }) => name)).toEqual([
       "Cap",
@@ -255,8 +255,10 @@ test("the maker gets one email while people wait, and the next one after an answ
   withTestDb(async (db) => {
     const { cap, olive, gus, sam, schedule, secret } = await setUp(db);
     const join = (person: string) => queries.joinWithGroupLink(db, person, secret);
-    expect(await join(gus)).toEqual({ scheduleId: schedule, firstToWait: true });
-    expect(await queries.noteWaiting(db, schedule, gus)).toEqual({
+    const idOf = async (person: string) => (await rowOf(db, schedule, person))!.id;
+    expect(await join(gus)).toEqual({ scheduleId: schedule, firstToWait: await idOf(gus) });
+    expect(await queries.noteWaiting(db, await idOf(gus))).toEqual({
+      scheduleId: schedule,
       email: "olive@example.com",
       timeZone,
       beginTimestamp: begin,
@@ -268,11 +270,12 @@ test("the maker gets one email while people wait, and the next one after an answ
 
     await queries.sayYes(db, olive, schedule, (await rowOf(db, schedule, gus))!.id, false);
     await queries.removePlayer(db, olive, schedule, (await rowOf(db, schedule, sam))!.id);
-    expect(await join(await addUser(db, "Ana"))).toEqual({ scheduleId: schedule, firstToWait: true });
+    const ana = await addUser(db, "Ana");
+    expect(await join(ana)).toEqual({ scheduleId: schedule, firstToWait: await idOf(ana) });
 
     for (let i = 1; i < queries.waitsEmailsPerSession; i++)
-      expect(await queries.noteWaiting(db, schedule, gus)).not.toBeNull();
-    expect(await queries.noteWaiting(db, schedule, gus)).toBeNull();
+      expect(await queries.noteWaiting(db, await idOf(gus))).not.toBeNull();
+    expect(await queries.noteWaiting(db, await idOf(gus))).toBeNull();
   }));
 
 test("only people on a team see it and make sessions for it, and only the captain changes it", () =>
