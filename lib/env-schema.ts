@@ -11,6 +11,17 @@ export const envSchema = z.object({
     .transform((value) => value || undefined),
   RESEND_URL: z.url(),
   EMAIL_FROM: z.string().min(3),
+  /** The app's own number. Empty: people cannot answer on WhatsApp, and no page mentions it. */
+  WHATSAPP_NUMBER: z
+    .string()
+    .default("")
+    .transform((value) => value.replace(/\D/g, "")),
+  /** The rest comes from Meta, except the verify token, which you make up. Needed only with a number. */
+  WHATSAPP_NUMBER_ID: z.string().default(""),
+  WHATSAPP_ACCESS_TOKEN: z.string().default(""),
+  WHATSAPP_APP_SECRET: z.string().default(""),
+  WHATSAPP_VERIFY_TOKEN: z.string().default(""),
+  WHATSAPP_URL: z.url().default("https://graph.facebook.com/v26.0"),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

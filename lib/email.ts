@@ -35,7 +35,7 @@ export type InviteDetails = {
 };
 
 /** "Tue, Dec 29, 6:00 PM EST": the server cannot know the reader's time zone, so it names the sender's. */
-function timeIn(timeZone: string, at: Date) {
+export function timeIn(timeZone: string, at: Date) {
   return new Intl.DateTimeFormat("en-US", {
     timeZone,
     weekday: "short",
@@ -60,6 +60,9 @@ function parts(details: InviteDetails, timeZone: string) {
     summary: [time, court, placesText(details.format, players)].filter(Boolean).join("\n"),
   };
 }
+
+/** Time, court and players, one line for each. */
+export const summaryOf = (details: InviteDetails, timeZone: string) => parts(details, timeZone).summary;
 
 export function inviteEmail(details: InviteDetails, timeZone: string, link: string) {
   const { from, hello, summary } = parts(details, timeZone);

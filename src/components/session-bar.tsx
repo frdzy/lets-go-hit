@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { answersFor, myState, placesToFill, type Format } from "../../lib/places.ts";
+import { phoneText } from "../../lib/phone.ts";
 import type { Shared } from "../../lib/share-text.ts";
 import { AnswerForm } from "./answer-form.tsx";
 import { useGroupLink } from "./group-link.tsx";
@@ -49,6 +50,8 @@ export function SessionBar({ open, setOpen, ...props }: Props) {
             ? `${nameOr(guest.name)} is new. On your team?`
             : `${nameOr(guest.name)} is new to ${team ?? "this team"}`
         }
+        // Everyone picks their own name on WhatsApp, so the number says who it is.
+        detail={guest.phone ? phoneText(guest.phone) : undefined}
         buttons={guest.canAdd ? 2 : 1}
       >
         <GuestButtons scheduleId={scheduleId} player={guest} />

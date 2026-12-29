@@ -60,11 +60,44 @@ A preview sends real emails to any address, but Cloudflare Access lets only Fred
 4. Open the link in the email with the same browser. In another one, the sign-in of Access can drop the part after `#`, and the link then seems not to work. Tap "Join the waitlist".
 5. On the session, remove the name from step 2. The email about your new place arrives.
 
-To try the link for a group: tap "Invite a group" on a session and copy the link. Then sign out, open the link in the same browser, and join with your `+test` address.
+To try the link for a group: press "Invite" on a session, then "Share a link with a group", and copy the link. Then sign out, open the link in the same browser, and join with your `+test` address.
 
 To try a team: open "Teams", make one, and make a session from its page. Join with the link as your `+test` address. The email that says who waits comes to your own address.
 
 To see what was sent, open the preview's logs in Cloudflare, under Workers & Pages > lets-go-hit > Previews > the branch > Observability. Search for `invite.sent`, `invite.failed`, `moved_up.sent`, `moved_up.failed`, `waits.sent` or `waits.failed`. The logs hold no addresses. Resend shows if an email arrived.
+
+## WhatsApp
+
+People can answer a team's invite in a chat with the app's own number. It is off until the settings below are there, on your machine and in the live app.
+
+| Setting | Where it comes from |
+| --- | --- |
+| `WHATSAPP_NUMBER` | The number that people write to, with the country code |
+| `WHATSAPP_NUMBER_ID` | Meta's app dashboard, WhatsApp > API setup, "Phone number ID" |
+| `WHATSAPP_ACCESS_TOKEN` | The same page. That one stops after a day. For the live app, make one for a system user. |
+| `WHATSAPP_APP_SECRET` | Meta's app dashboard, App settings > Basic |
+| `WHATSAPP_VERIFY_TOKEN` | Make up a long one. You type it once at Meta. |
+
+### Try it on your machine
+
+A preview cannot get messages, because only Fred can open it. So use Meta's free test number, which writes only to phones that you add there. You need `cloudflared` for the tunnel.
+
+1. Put the five settings in `.env.local`, then run `pnpm dev`.
+2. Run `pnpm dev:whatsapp` in a second terminal, and the command that it prints in a third. The tunnel reaches only `/api/whatsapp`, not the rest of the app.
+3. At Meta, under WhatsApp > Configuration, type the tunnel's address with `/api/whatsapp` after it, and the verify token. Then subscribe to `messages`.
+4. In the app, make a team and a session for it, press "Invite", then "Share a link with a group", and open the WhatsApp link on your phone.
+5. You are new, so the answer holds no names. Press "Show names" in the app, and the names arrive.
+
+Stop the tunnel after the test, and take the settings out of `.env.local` before you deploy from your own machine.
+
+To find a problem, look in the logs for `whatsapp.wrong_signature`, `whatsapp.failed` or `whatsapp.not_delivered`, with Meta's error code.
+
+### Turn it on in the live app
+
+1. At Meta: a business account, a number that is not on WhatsApp now, and a display name that Meta accepts.
+2. Set the three secrets (token, app secret, verify token) with `--secrets-file`, as above, with `WHATSAPP_NUMBER` and `WHATSAPP_NUMBER_ID` in front of the command. A deploy fails when the number is there and a secret is not.
+3. Add `WHATSAPP_NUMBER` and `WHATSAPP_NUMBER_ID` to the production settings of the build. Without them, the next merge turns WhatsApp off.
+4. At Meta, type `https://gotacourt.com/api/whatsapp` and the verify token.
 
 ## Next
 
@@ -74,5 +107,7 @@ To see what was sent, open the preview's logs in Cloudflare, under Workers & Pag
 - [ ] Show a card with the time and the court when a group link is posted in a chat. It needs a public ID in the link, with the secret still after `#`. See the [design](docs/superpowers/specs/2026-12-27-group-link-design.md).
 - [ ] Delete a team, or give it another captain. First decide who may see the names in its sessions after that.
 - [ ] Tell someone new about the yes or the no to them. Today they see it only when they look.
+- [ ] Write to people on WhatsApp more than 24 hours after their last message. It needs a template that Meta accepts.
+- [ ] One player for someone who uses both email and WhatsApp. The captain's yes could say who on the list it is.
 - [ ] Tell the players when a session moves or is deleted. Today they see it only when they look.
 - [ ] Invite by phone. The button only shows "coming soon". To count who wants it, look for `invite.phone_wanted` in the logs.

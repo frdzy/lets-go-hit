@@ -2,7 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ActionForm } from "../components/action-form.tsx";
 import { Time } from "../components/time.tsx";
 import { button, Heading, link, List, nameOr, plainButton, SubmitButton } from "../components/ui.tsx";
-import { getTeam, removeMember } from "../server/teams.functions.ts";
+import { phoneText } from "../../lib/phone.ts";
+import { AddPhone } from "../components/team-form.tsx";
+import { getTeam, removeMember, removePhone } from "../server/teams.functions.ts";
 
 export const Route = createFileRoute("/teams/$id/")({
   loader: ({ params }) => getTeam({ data: params.id }),
@@ -10,7 +12,7 @@ export const Route = createFileRoute("/teams/$id/")({
 });
 
 function Team() {
-  const { id: teamId, name, mine, members, waiting } = Route.useLoaderData();
+  const { id: teamId, name, mine, members, phones, waiting, whatsapp } = Route.useLoaderData();
   return (
     <>
       <Heading title={name}>
@@ -55,8 +57,28 @@ function Team() {
               )}
             </li>
           ))}
+          {phones.map(({ id, name, phone }) => (
+            <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+              <div className="min-w-0 flex-1 basis-40 break-words">
+                {nameOr(name)}, on WhatsApp
+                {phone && <div>{phoneText(phone)}</div>}
+              </div>
+              {mine && (
+                <ActionForm
+                  action={removePhone}
+                  question={`Remove ${nameOr(name)} from the team?`}
+                  problem={`Could not remove ${nameOr(name)}. Try again.`}
+                >
+                  <input type="hidden" name="teamId" value={teamId} />
+                  <input type="hidden" name="id" value={id} />
+                  <SubmitButton className={plainButton}>Remove</SubmitButton>
+                </ActionForm>
+              )}
+            </li>
+          ))}
         </List>
-        {mine && members.length === 1 && (
+        {mine && whatsapp && <AddPhone teamId={teamId} />}
+        {mine && members.length + phones.length === 1 && (
           <p className="mt-4">
             Make a session for this team and share its link. Then add the people who join to the team.
           </p>

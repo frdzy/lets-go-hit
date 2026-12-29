@@ -1,7 +1,8 @@
-/** Stands in for the email service, so the tests can read the sign-in codes. */
+/** Stands in for the email service and for Meta, so the tests can read the sign-in codes and the chats. */
 import { createServer } from "node:http";
 
-const mails: { to: string[]; text: string }[] = [];
+/** The text of a message on WhatsApp is deeper inside, see lib/whatsapp.ts. */
+const mails: unknown[] = [];
 
 createServer((request, response) => {
   if (request.method === "GET") return void response.end(JSON.stringify(mails));

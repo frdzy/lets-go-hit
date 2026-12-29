@@ -3,6 +3,7 @@ import * as queries from "../../db/queries.ts";
 import { emailSettings } from "../../lib/auth.ts";
 import { movedUpEmail, sendEmail, waitsEmail } from "../../lib/email.ts";
 import { log } from "../../lib/log.ts";
+import { tellOnWhatsApp } from "./whatsapp.server.ts";
 
 const origin = () => new URL(getRequest().url).origin;
 
@@ -23,6 +24,7 @@ export async function tellingMovedUp<T>(
   const { result, movedUp } = await queries.notingMoves(db, scheduleId, change);
   for (const id of movedUp) {
     try {
+      if (await tellOnWhatsApp(db, id, "movedUp")) continue;
       const player = await queries.inviteMovedUp(db, id);
       const details = player && (await queries.detailsFor(db, player));
       if (!details) {

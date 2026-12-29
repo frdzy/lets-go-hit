@@ -9,6 +9,9 @@ if (!port || !process.env.E2E_DATABASE_URL) throw new Error("Run scripts/setup.s
 const mailboxPort = String(Number(port) + 20_000);
 process.env.MAILBOX_URL = `http://127.0.0.1:${mailboxPort}`;
 
+/** Made up. The mailbox stands in for Meta too, and the tests sign with the same app secret. */
+export const whatsapp = { number: "15550001111", numberId: "1000", appSecret: "for-tests" };
+
 // The tests use the built app, on their own port and database. You can keep `pnpm dev` open.
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -45,6 +48,12 @@ export default defineConfig({
         DEV_SIGN_IN: "true",
         RESEND_API_KEY: "for-tests",
         RESEND_URL: process.env.MAILBOX_URL,
+        WHATSAPP_NUMBER: whatsapp.number,
+        WHATSAPP_NUMBER_ID: whatsapp.numberId,
+        WHATSAPP_APP_SECRET: whatsapp.appSecret,
+        WHATSAPP_ACCESS_TOKEN: "for-tests",
+        WHATSAPP_VERIFY_TOKEN: "for-tests",
+        WHATSAPP_URL: process.env.MAILBOX_URL,
       },
     },
   ],

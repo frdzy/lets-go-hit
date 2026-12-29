@@ -14,3 +14,11 @@ test("the message has what a person needs to decide, and the link on its own lin
     `Tennis on Tue, Dec 29, 6:00 PM, singles. Join here:\n${link}`,
   );
 });
+
+test("with WhatsApp, the link to the chat comes first", () => {
+  const chat = "https://wa.me/15550001111?text=Hi";
+  const session = { format: "singles", court: { kind: "needed" } } as const;
+  expect(shareText("Tue, Dec 29, 6:00 PM", session, link, chat)).toBe(
+    `Tennis on Tue, Dec 29, 6:00 PM, singles. Join on WhatsApp:\n${chat}\n\nOr with your email:\n${link}`,
+  );
+});

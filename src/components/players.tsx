@@ -11,6 +11,7 @@ import {
   type Player,
   type Status,
 } from "../../lib/places.ts";
+import { phoneText } from "../../lib/phone.ts";
 import type { Shared } from "../../lib/share-text.ts";
 import {
   addConfirmedName,
@@ -31,6 +32,8 @@ export type Listed = Player & {
   invitation: { email: string; sent: boolean } | null;
   /** True for the captain, when this player is not on the team. */
   canAdd: boolean;
+  /** Of someone on WhatsApp, for the one who can say yes to them. */
+  phone: string | null;
 };
 
 /** Someone on the list who is not on the team, and sees no names yet. */
@@ -120,6 +123,7 @@ export function PlayerPanel({
     <Panel title={guest ? `${name}, guest` : name} close={close}>
       <div className="break-words">
         <p>{place ? `Number ${place} on the waitlist` : statusWords[player.status]}</p>
+        {player.phone && <p>{phoneText(player.phone)}</p>}
         {invitation && (
           <p>
             {invitation.email}

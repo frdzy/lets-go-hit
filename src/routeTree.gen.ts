@@ -19,6 +19,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ReservationsRouteImport } from './routes/reservations'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as ApiWhatsappRouteImport } from './routes/api.whatsapp'
 import { Route as CourtLocationsIndexRouteImport } from './routes/court-locations.index'
 import { Route as CourtLocationsNewRouteImport } from './routes/court-locations.new'
 import { Route as ReservationsSplatRouteImport } from './routes/reservations.$'
@@ -82,6 +83,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWhatsappRoute = ApiWhatsappRouteImport.update({
+  id: '/api/whatsapp',
+  path: '/api/whatsapp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CourtLocationsIndexRoute = CourtLocationsIndexRouteImport.update({
@@ -166,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/reservations': typeof ReservationsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/api/whatsapp': typeof ApiWhatsappRoute
   '/court-locations/new': typeof CourtLocationsNewRoute
   '/reservations/$': typeof ReservationsSplatRoute
   '/schedules/new': typeof SchedulesNewRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/reservations': typeof ReservationsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/api/whatsapp': typeof ApiWhatsappRoute
   '/court-locations/new': typeof CourtLocationsNewRoute
   '/reservations/$': typeof ReservationsSplatRoute
   '/schedules/new': typeof SchedulesNewRoute
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/reservations': typeof ReservationsRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/api/whatsapp': typeof ApiWhatsappRoute
   '/court-locations/new': typeof CourtLocationsNewRoute
   '/reservations/$': typeof ReservationsSplatRoute
   '/schedules/new': typeof SchedulesNewRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/reservations'
     | '/reset-password'
     | '/signup'
+    | '/api/whatsapp'
     | '/court-locations/new'
     | '/reservations/$'
     | '/schedules/new'
@@ -273,6 +283,7 @@ export interface FileRouteTypes {
     | '/reservations'
     | '/reset-password'
     | '/signup'
+    | '/api/whatsapp'
     | '/court-locations/new'
     | '/reservations/$'
     | '/schedules/new'
@@ -299,6 +310,7 @@ export interface FileRouteTypes {
     | '/reservations'
     | '/reset-password'
     | '/signup'
+    | '/api/whatsapp'
     | '/court-locations/new'
     | '/reservations/$'
     | '/schedules/new'
@@ -326,6 +338,7 @@ export interface RootRouteChildren {
   ReservationsRoute: typeof ReservationsRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
+  ApiWhatsappRoute: typeof ApiWhatsappRoute
   CourtLocationsNewRoute: typeof CourtLocationsNewRoute
   SchedulesNewRoute: typeof SchedulesNewRoute
   TeamsNewRoute: typeof TeamsNewRoute
@@ -411,6 +424,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/whatsapp': {
+      id: '/api/whatsapp'
+      path: '/api/whatsapp'
+      fullPath: '/api/whatsapp'
+      preLoaderRoute: typeof ApiWhatsappRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/court-locations/': {
@@ -537,6 +557,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReservationsRoute: ReservationsRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
+  ApiWhatsappRoute: ApiWhatsappRoute,
   CourtLocationsNewRoute: CourtLocationsNewRoute,
   SchedulesNewRoute: SchedulesNewRoute,
   TeamsNewRoute: TeamsNewRoute,
