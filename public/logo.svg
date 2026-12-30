@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!--
+    The small court of the calendar, booked and with three of four players, as a message in a chat.
+    logo.png is the same for browsers that take no SVG in a tab, all in #00a63e, which shows on light and dark.
+    Make logo.png again after a change here.
+  -->
+  <style>
+    g { color: #016630 }
+    @media (prefers-color-scheme: dark) { g { color: #7bf1a8 } }
+  </style>
+  <g fill="currentColor">
+    <path
+      d="M5 3H27a4 4 0 0 1 4 4V21a4 4 0 0 1-4 4H15l-7 5v-5H5a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"
+      fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"
+    />
+    <rect x="4" y="6" width="11" height="7" rx="1.2" />
+    <rect x="4" y="15" width="11" height="7" rx="1.2" />
+    <rect x="17" y="6" width="11" height="7" rx="1.2" />
+    <rect x="17" y="15" width="11" height="7" rx="1.2" opacity="0.25" />
+  </g>
+</svg>

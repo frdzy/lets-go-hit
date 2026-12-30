@@ -1,4 +1,4 @@
-# lets-go-hit
+# Got a Court
 
 App to help tennis players hit together. It is the app at [letsgoplaytennis.app](https://letsgoplaytennis.app).
 

@@ -97,6 +97,10 @@ const reloadUntil = (page: Page, shows: () => Promise<void>) =>
 test("a new person signs in with a code and gives a name", async ({ page }) => {
   const email = `${unique("New")}@Example.com`;
   await page.goto("/");
+  await expect(page).toHaveTitle("Got a Court");
+  const home = page.getByRole("link", { name: "Got a Court", exact: true });
+  await expect(home).toBeVisible();
+  await expect(home.locator("img"), "the logo loads").not.toHaveJSProperty("naturalWidth", 0);
   await page.getByRole("link", { name: "Get started" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
@@ -581,7 +585,7 @@ test("the top of the calendar stays in place, and a session has the same width",
   const thisWeek = page.getByRole("table", { name: "This week" });
   const others = page.getByRole("table", { name: "The two weeks after it" });
   const stays = [
-    page.getByRole("link", { name: "Let’s Go Play" }),
+    page.getByRole("link", { name: "Got a Court" }),
     page.getByRole("button", { name: "Sign out" }),
     page.getByRole("heading", { name: "Calendar" }),
     page.getByRole("link", { name: "New session", exact: true }),

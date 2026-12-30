@@ -10,12 +10,12 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Let’s Go Play Tennis" },
+      { title: "Got a Court" },
     ],
     links: [
       { rel: "stylesheet", href: styles },
-      { rel: "icon", href: "/favicon.png", sizes: "32x32" },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
+      { rel: "icon", href: "/logo.png", sizes: "32x32" },
+      { rel: "icon", href: "/logo.svg", type: "image/svg+xml", sizes: "any" },
     ],
   }),
   // Each visitor sees their own pages, so never cache one.
@@ -46,8 +46,9 @@ function Root() {
               // The look of `pinned` in ui.tsx, only on the calendar
               className="top-0 z-1 flex h-18 items-center justify-between gap-x-6 bg-white group-has-[[data-calendar]]:tall:sticky group-has-[[data-session]]:hidden dark:bg-neutral-950"
             >
-              <Link to="/" className="shrink-0 text-lg font-semibold">
-                Let’s Go Play 🎾
+              <Link to="/" className="flex shrink-0 items-center gap-2 text-lg font-semibold">
+                <img src="/logo.svg" alt="" className="size-8" />
+                Got a Court
               </Link>
               {me ? (
                 <div className="flex min-w-0 items-center gap-2">

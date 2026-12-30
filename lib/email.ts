@@ -23,7 +23,7 @@ export async function sendEmail(
 
 export const codeEmail = (code: string, minutes: number) => ({
   subject: `${code} is your sign-in code`,
-  text: `Your code for Let's Go Play Tennis is ${code}.\n\nIt works for ${minutes} minutes. If you did not ask for it, ignore this email.`,
+  text: `Your code for Got a Court is ${code}.\n\nIt works for ${minutes} minutes. If you did not ask for it, ignore this email.`,
 });
 
 export type InviteDetails = {

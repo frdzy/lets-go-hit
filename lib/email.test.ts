@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { inviteEmail, movedUpEmail, waitsEmail, type InviteDetails } from "./email.ts";
+import { codeEmail, inviteEmail, movedUpEmail, waitsEmail, type InviteDetails } from "./email.ts";
 
 const details: InviteDetails = {
   createdBy: "Fred",
@@ -13,6 +13,10 @@ const details: InviteDetails = {
   ],
 };
 const link = "https://example.com/invites#secret";
+
+test("a sign-in code says which app it is for", () => {
+  expect(codeEmail("123456", 5).text).toContain("Your code for Got a Court is 123456.");
+});
 
 test("an invite says who asks, when, where, who plays, and how to answer", () => {
   expect(inviteEmail(details, "America/New_York", link)).toEqual({
