@@ -63,7 +63,7 @@ function Home() {
   if (!home)
     return (
       <div className="space-y-6 py-12 text-center">
-        <h1 className="text-3xl font-semibold">Let’s go play tennis</h1>
+        <h1 className="text-3xl font-semibold">Got a court?</h1>
         <Link to="/login" className={button}>
           Get started
         </Link>

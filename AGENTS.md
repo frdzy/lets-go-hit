@@ -48,6 +48,7 @@ Use the `ship` skill to send finished work.
 - No gray explanation text.
 - Add a tooltip only for something advanced that people cannot guess.
 - One look for each meaning, see `src/components/ui.tsx`. Black or with a border: it does something. Underlined: it opens another page, or what the person can do about a player. Tinted green: the page that is open now, the choice that is on, or today. A session is always the small court, without words on it, see `src/components/small-court.tsx`. The days of the calendar are the exception, see `src/components/weeks.tsx`.
+- The app is called "Got a Court". Its logo is the small court in a chat bubble, see `public/logo.svg`. Without the bubble, the small court is a session.
 
 ## Web app
 TanStack Start on Cloudflare Workers, with React, Tailwind and Drizzle.
