@@ -11,7 +11,7 @@
 | Previews (of the Worker `lets-go-hit`) | One running copy of the app for each branch | The live database, the live session secret |
 | Preview databases (a Neon branch) | One database for each git branch | Data of real people |
 | Access (Cloudflare) | Who can open the previews | Accounts in the app |
-| Live app (the Worker `lets-go-hit`) | letsgoplaytennis.app | Previews, the direct address of the live database |
+| Live app (the Worker `lets-go-hit`) | gotacourt.com | Previews, the direct address of the live database |
 | Live database (a Neon branch) | Data of real people | Previews |
 | Resend | Sending the sign-in codes and the invites | Whether a preview or the live app asks, who said yes |
 | Invite page (`/invites`) | Showing one schedule to whoever has its link, and sending their answer | Any other schedule, email addresses, whether an address has an account |

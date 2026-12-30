@@ -1,6 +1,6 @@
 # Got a Court
 
-App to help tennis players hit together. It is the app at [letsgoplaytennis.app](https://letsgoplaytennis.app).
+App to help tennis players hit together. It is the app at [gotacourt.com](https://gotacourt.com).
 
 You need Node (see `.node-version`), pnpm and, on a Mac, Homebrew.
 
@@ -14,7 +14,7 @@ Sign in as Empty, Olive, Gus or Large. Read `AGENTS.md` for the rest.
 
 ## Deploy
 
-The app's address is [letsgoplaytennis.app](https://letsgoplaytennis.app). It runs on Cloudflare Workers, with its database on Neon and its email through Resend.
+The app's address is [gotacourt.com](https://gotacourt.com). It runs on Cloudflare Workers, with its database on Neon and its email through Resend.
 
 Each merge to main goes live. GitHub tells Cloudflare about the push, and Cloudflare runs `pnpm production:deploy`:
 
@@ -28,7 +28,8 @@ The build settings are in Cloudflare, under Workers & Pages > lets-go-hit > Sett
 
 - **To undo a release**, revert its pull request. This does not undo a migration.
 - **To stop these deploys**, set the production deploy command to `pnpm preview:cleanup`.
-- **To deploy from your own machine**, sign in with `pnpm exec cf auth login`, then run `pnpm run deploy`. A change of `domains` in `cloudflare.config.ts` needs this, before the merge, because the key of the build cannot change domains. It does not apply migrations: `DATABASE_URL_UNPOOLED='<direct address>' pnpm db:migrate:production` does.
+- **To deploy from your own machine**, sign in with `pnpm exec cf auth login`, then run `pnpm run deploy`. It does not apply migrations: `DATABASE_URL_UNPOOLED='<direct address>' pnpm db:migrate:production` does.
+- **To change the address**, change `domains` in `cloudflare.config.ts`. Each deploy gives the app exactly these names, so one that you add by hand in Cloudflare is gone after the next merge. If the build may not add a name, deploy from your own machine.
 
 To set or change a secret, deploy from your own machine and add `--secrets-file <file>.json`. Keep the file outside this folder, and delete it after. Use JSON, not the `.env` format: there, the local values in `.env.local` win over the file.
 
@@ -38,7 +39,7 @@ To set or change a secret, deploy from your own machine and add `--secrets-file 
 | `SESSION_SECRET` | At least 32 random characters |
 | `RESEND_API_KEY` | A key that can send from `invites.letsgoplaytennis.app` |
 
-Resend must show the sender's domain as verified, or nobody gets a sign-in code. In Cloudflare's DNS, keep the `invites` records as "DNS only", or email stops. For another sender, change the default of `EMAIL_FROM` in `cloudflare.config.ts`.
+Emails still come from the app's first domain, `letsgoplaytennis.app`, so keep it. Resend must show the sender's domain as verified, or nobody gets a sign-in code. In Cloudflare's DNS, keep its `invites` records as "DNS only", or email stops. For another sender, change the default of `EMAIL_FROM` in `cloudflare.config.ts`.
 
 ## Previews
 
