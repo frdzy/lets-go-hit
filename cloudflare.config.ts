@@ -10,8 +10,9 @@ export default defineConfig({
     name: pkg.name.replace(/^@/, "").replace(/[^a-zA-Z0-9]+/g, "-"),
     entrypoint: "@tanstack/react-start/server-entry",
     compatibilityDate: "2026-12-22",
-    // Cloudflare makes the DNS records and the certificates for these at deploy.
-    domains: ["letsgoplaytennis.app", "www.letsgoplaytennis.app"],
+    // Cloudflare makes the DNS records and the certificates for these at deploy. A name that was added
+    // by hand and is not here goes away at the next one.
+    domains: ["gotacourt.com", "www.gotacourt.com"],
     // Gives each preview an address. Cloudflare Access decides who can open it.
     previewUrls: true,
     // Keeps the logs of the deployed app. The part of an address after ? is left out.

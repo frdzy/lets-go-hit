@@ -44,4 +44,8 @@ Someone who types `.ccom` can fix it right away, in place of a wait for a code t
 
 ## 2026-12-30: The app is called Got a Court, and its logo is the small court in a chat bubble
 
-The court is the mark that a session with a booking and three of four players already has in the calendar: there is a court, and one place is open. The bubble makes it a message, because the name is what a friend asks in a chat. Without the bubble, the court looked like a window, and the same mark would mean both a session and the app. The address, the sender's address, the repository and the Worker keep their old names for now.
+The court is the mark that a session with a booking and three of four players already has in the calendar: there is a court, and one place is open. The bubble makes it a message, because the name is what a friend asks in a chat. Without the bubble, the court looked like a window, and the same mark would mean both a session and the app. The repository and the Worker keep their old names, because a new name for the Worker would make a second one.
+
+## 2026-12-30: The app moves to gotacourt.com, and the old address stops
+
+There are no real users yet, so nothing sends the old address on to the new one. The cost: a link in an old invite no longer opens. Emails keep the old domain as their sender until Resend has verified the new one, because sign-in needs them.
