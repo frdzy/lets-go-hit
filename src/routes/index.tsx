@@ -7,6 +7,7 @@ import { BackToCalendar } from "../components/back-to-calendar.tsx";
 import { useChanges } from "../components/changes.tsx";
 import { CourtLine } from "../components/court-line.tsx";
 import { Explainer } from "../components/explainer.tsx";
+import { InviteToCourts } from "../components/invite-to-courts.tsx";
 import { SmallCourt } from "../components/small-court.tsx";
 import { Time } from "../components/time.tsx";
 import { button, Heading, link, List, Loading, nameOr, plainButton } from "../components/ui.tsx";
@@ -58,6 +59,7 @@ function Home() {
           <Weeks sessions={sessions} now={home.now} />
         </BackToCalendar>
       )}
+      {!type && <InviteToCourts sessions={sessions} now={home.now} />}
       {list.length === 0 ? (
         <p>No sessions yet</p>
       ) : (

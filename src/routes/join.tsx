@@ -1,6 +1,6 @@
 import { createFileRoute, useHydrated, useLocation } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
-import { answersFor, isFullFor } from "../../lib/places.ts";
+import { answersFor, formatName, isFullFor } from "../../lib/places.ts";
 import { CourtLine } from "../components/court-line.tsx";
 import { Who } from "../components/players.tsx";
 import { SignIn } from "../components/sign-in.tsx";
@@ -10,6 +10,7 @@ import {
   Busy,
   button,
   Heading,
+  List,
   Loading,
   nameOr,
   plainButton,
@@ -70,12 +71,20 @@ function Join({ secret }: { secret: string }) {
     return () => void (left = true);
   }, [secret]);
 
+  /** After someone else was faster. The page keeps what it has when this fails. */
+  async function reload() {
+    const data = await readGroupLink({ data: { secret } }).catch(() => undefined);
+    if (data?.kind === "player") openSession(data.scheduleId);
+    else if (data !== undefined) setData(data);
+  }
+
   if (data === "loading") return <Loading />;
   if (data === "failed") return <Heading title="Could not open this link. Load the page again." />;
   if (!data) return <Gone />;
   if (data.kind === "player") return <Loading />;
   if (data.kind === "removed") return <Removed createdBy={data.createdBy} />;
-  return <Session secret={secret} session={data} />;
+  if (data.kind === "several") return <Several secret={secret} choice={data} reload={reload} />;
+  return <Session secret={secret} session={data} reload={reload} />;
 }
 
 const Removed = ({ createdBy }: { createdBy: string }) => (
@@ -95,30 +104,34 @@ type Step =
   | { kind: "removed" }
   | { kind: "crowded" };
 
-function Session({ secret, session }: { secret: string; session: Open }) {
+/** Everything between the press on "I'm in" and the page of the session. */
+function useJoin(secret: string, reload: () => Promise<void>) {
   const me = Root.useLoaderData();
   const [step, setStep] = useState<Step>({ kind: "ask" });
+  /** The session that the person chose, when the link is for several. */
+  const [chosen, setChosen] = useState<string>();
   const [busy, setBusy] = useState<"same" | "other" | "ask" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-
-  const { format, court, beginTimestamp, endTimestamp, createdBy } = session;
-  const players = [...session.players, { name: "", me: true, status: "invited" as const }];
-  const label = answersFor(format, players)[0]!.label;
-  const isFull = isFullFor(format, players);
+  // After the code, the person is signed in, but this page still has what it loaded before that.
+  const [signedIn, setSignedIn] = useState(false);
 
   /** The person is signed in by now. */
-  async function join(name?: string, is?: "same" | "other") {
+  async function join({ name, is, id = chosen }: { name?: string; is?: "same" | "other"; id?: string }) {
     setBusy(is ?? "ask");
     setProblem(null);
     try {
-      const joined = await joinGroup({ data: { secret, name: name || undefined, is } });
+      const joined = await joinGroup({ data: { secret, chosen: id, name: name || undefined, is } });
       // Stays busy until the page of the session is there.
       if ("scheduleId" in joined) return openSession(joined.scheduleId);
       if ("problem" in joined) {
         setProblem(joined.problem);
         setStep({ kind: "name" });
       } else if ("sameName" in joined) setStep({ kind: "sameName", name: joined.sameName });
-      else setStep({ kind: joined.refused });
+      else if (joined.refused === "full") {
+        await reload();
+        setProblem("Someone was faster, so this court is full now.");
+        setStep({ kind: "ask" });
+      } else setStep({ kind: joined.refused });
     } catch {
       setProblem("Could not add you. Try again.");
       setStep({ kind: "ask" });
@@ -126,13 +139,47 @@ function Session({ secret, session }: { secret: string; session: Open }) {
     setBusy(null);
   }
 
-  // After the code, the person is signed in, but this page still has what it loaded before that.
-  const [signedIn, setSignedIn] = useState(false);
-  const start = () => {
+  function start(id?: string) {
+    if (busy) return;
+    setChosen(id);
+    setProblem(null);
     if (!me && !signedIn) setStep({ kind: "signIn" });
     else if (me && !me.name) setStep({ kind: "name" });
-    else void join();
+    else void join({ id });
+  }
+
+  return {
+    step,
+    chosen,
+    busy,
+    problem,
+    start,
+    join,
+    goBack: () => setStep({ kind: "ask" }),
+    signedIn: (name: string) => {
+      setSignedIn(true);
+      return join({ name });
+    },
   };
+}
+
+type Joining = ReturnType<typeof useJoin>;
+
+function Session({
+  secret,
+  session,
+  reload,
+}: {
+  secret: string;
+  session: Open;
+  reload: () => Promise<void>;
+}) {
+  const joining = useJoin(secret, reload);
+  const { step, busy } = joining;
+  const { format, court, beginTimestamp, endTimestamp, createdBy } = session;
+  const players = [...session.players, { name: "", me: true, status: "invited" as const }];
+  const label = answersFor(format, players)[0]!.label;
+  const isFull = isFullFor(format, players);
 
   if (step.kind === "gone") return <Gone />;
   if (step.kind === "removed") return <Removed createdBy={createdBy} />;
@@ -159,29 +206,104 @@ function Session({ secret, session }: { secret: string; session: Open }) {
       <div className="mb-8">
         <Who format={format} players={players} />
       </div>
+      <Steps joining={joining} label={label} createdBy={createdBy} />
+      {step.kind === "ask" && (
+        <Busy value={busy !== null}>
+          <SubmitButton
+            type="button"
+            className={isFull ? plainButton : button}
+            onClick={() => joining.start()}
+          >
+            {label}
+          </SubmitButton>
+        </Busy>
+      )}
+    </>
+  );
+}
+
+type Choice = Extract<Data, { kind: "several" }>;
+
+/** The page of a link for several sessions. Each person takes one, and sees no names before that. */
+function Several({
+  secret,
+  choice,
+  reload,
+}: {
+  secret: string;
+  choice: Choice;
+  reload: () => Promise<void>;
+}) {
+  const joining = useJoin(secret, reload);
+  const { step, busy, chosen } = joining;
+  const { createdBy, sessions } = choice;
+  const open = sessions.filter(({ isOpen }) => isOpen).length;
+  const isAsking = step.kind === "ask";
+
+  if (step.kind === "gone") return <Gone />;
+  if (step.kind === "removed") return <Removed createdBy={createdBy} />;
+  return (
+    <>
+      <Heading
+        title={
+          open > 0
+            ? `${nameOr(createdBy)} has ${open} open ${open === 1 ? "court" : "courts"}`
+            : "All courts are full"
+        }
+      />
+      {open === 0 && <p className="mb-6">Ask {nameOr(createdBy)} for another time.</p>}
+      {isAsking && <Steps joining={joining} label="I’m in" createdBy={createdBy} />}
+      <List>
+        {sessions
+          .filter(({ id }) => isAsking || id === chosen)
+          .map(({ id, court, format, players, beginTimestamp, endTimestamp, isOpen }) => (
+            <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+              <SmallCourt court={court} format={format} players={players} className="w-12" />
+              <div className="min-w-0 flex-1 basis-40 break-words">
+                <p className="font-medium">
+                  <Time at={beginTimestamp} until={endTimestamp} />
+                </p>
+                <p>
+                  <CourtLine court={court} begin={beginTimestamp} />
+                </p>
+                <p>{isOpen ? formatName[format] : "Full"}</p>
+              </div>
+              {isAsking && isOpen && (
+                <Busy value={busy !== null && id === chosen}>
+                  <SubmitButton type="button" onClick={() => joining.start(id)}>
+                    I’m in
+                  </SubmitButton>
+                </Busy>
+              )}
+            </li>
+          ))}
+      </List>
+      {!isAsking && (
+        <div className="mt-8 space-y-6">
+          <Steps joining={joining} label="I’m in" createdBy={createdBy} />
+          <button type="button" className={plainButton} disabled={busy !== null} onClick={joining.goBack}>
+            See all courts
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** What the person still has to say, and what went wrong. Shows nothing when there is neither. */
+function Steps({ joining, label, createdBy }: { joining: Joining; label: string; createdBy: string }) {
+  const { step, busy, problem, join } = joining;
+  return (
+    <>
       {problem && (
         <p role="alert" className="mb-4">
           {problem}
         </p>
       )}
       {step.kind === "crowded" && <p role="status">The list is full</p>}
-      {step.kind === "ask" && (
-        <Busy value={busy !== null}>
-          <SubmitButton type="button" className={isFull ? plainButton : button} onClick={start}>
-            {label}
-          </SubmitButton>
-        </Busy>
-      )}
       {step.kind === "signIn" && (
         <Narrow>
-          <SignIn
-            askName
-            submit={label}
-            onSignedIn={(name) => {
-              setSignedIn(true);
-              return join(name);
-            }}
-          />
+          <SignIn askName submit={label} onSignedIn={joining.signedIn} />
         </Narrow>
       )}
       {step.kind === "name" && (
@@ -191,7 +313,7 @@ function Session({ secret, session }: { secret: string; session: Open }) {
             className="space-y-4"
             onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
               event.preventDefault();
-              void join(String(new FormData(event.currentTarget).get("name")));
+              void join({ name: String(new FormData(event.currentTarget).get("name")) });
             }}
           >
             <TextField label="Name" name="name" autoComplete="name" maxLength={60} autoFocus required />
@@ -208,16 +330,12 @@ function Session({ secret, session }: { secret: string; session: Open }) {
           </p>
           <div className="flex flex-wrap gap-2">
             <Busy value={busy === "same"}>
-              <SubmitButton type="button" onClick={() => void join(undefined, "same")}>
+              <SubmitButton type="button" onClick={() => void join({ is: "same" })}>
                 Yes, that’s me
               </SubmitButton>
             </Busy>
             <Busy value={busy === "other"}>
-              <SubmitButton
-                type="button"
-                className={plainButton}
-                onClick={() => void join(undefined, "other")}
-              >
+              <SubmitButton type="button" className={plainButton} onClick={() => void join({ is: "other" })}>
                 No, someone else
               </SubmitButton>
             </Busy>

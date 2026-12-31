@@ -65,3 +65,7 @@ People saw a court and chats, but not that the app sends nothing by itself: the 
 ## 2026-12-31: What ends a session or its link is under "Edit / Cancel"
 
 "Turn off the link" next to "Share the link" looked like something the organizer has to do once a court is full. Nobody has to. The cost: it is one page further away for someone who does want it.
+
+## 2026-12-31: One link offers several courts, and each player takes one
+
+In a flex league, an organizer has a few open courts and many opponents. One message with one link fills them faster than one link for each court. It starts from the calendar and not from a session, so that a group that is asked for Thursday does not get Saturday by mistake. One court for each player, so that the fastest one cannot take all. Full courts show no names, because opponents need not know about each other. The cost: a partner who wants two courts needs an invite of their own for the second. See [the design](superpowers/specs/2026-12-31-one-link-several-courts-design.md).

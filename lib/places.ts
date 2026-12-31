@@ -22,10 +22,17 @@ export const needsYes = ({ status, waits }: Player) => !!waits && status === "co
 
 const nameOr = (name: string) => name || "Unnamed";
 
+/** How many can play at most. */
+const mostOf = (format: Format) => (format === "singles" ? 2 : 4);
+
+/** True when one more yes gets a place. */
+export const hasRoom = (format: Format, players: { status: Status }[]) =>
+  players.filter(({ status }) => status === "confirmed").length < mostOf(format);
+
 /** The first to say yes get the places, so `players` must have them in that order. */
 export function arrange<T extends { status: Status }>(format: Format, players: T[]) {
   const confirmed = players.filter(({ status }) => status === "confirmed");
-  const size = format === "singles" ? 2 : 4;
+  const size = mostOf(format);
   return { playing: confirmed.slice(0, size), waiting: confirmed.slice(size) };
 }
 

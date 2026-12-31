@@ -6,7 +6,7 @@ import { ActionForm } from "./action-form.tsx";
 import { useChanges } from "./changes.tsx";
 import { Busy, plainButton, SubmitButton, TextField } from "./ui.tsx";
 
-const withoutYear = new Intl.DateTimeFormat(undefined, {
+export const withoutYear = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
   month: "short",
   day: "numeric",
@@ -59,6 +59,21 @@ export const InviteGroupButton = ({ group }: { group: Group }) => (
 
 const isPhone = () => "share" in navigator && window.matchMedia("(pointer: coarse)").matches;
 
+/** Opens the share sheet of a phone. On a computer, copies the text and gives true. */
+export async function send(text: string) {
+  try {
+    if (isPhone()) await navigator.share({ text });
+    else {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // The person closed the share sheet, or the browser wants a new tap because the link took a
+    // while. The link is on the page by now, and the next tap has it at once.
+  }
+  return false;
+}
+
 export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Date } & Shared) {
   const [copied, setCopied] = useState(false);
 
@@ -66,31 +81,14 @@ export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Da
     setCopied(false);
     const link = group.link ?? (await group.make());
     if (!link) return;
-    const text = shareText(withoutYear.format(begin), shared, link);
-    try {
-      if (isPhone()) await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-      }
-    } catch {
-      // The person closed the share sheet, or the browser wants a new tap because the link took a
-      // while. The link is on the page by now, and the next tap has it at once.
-    }
+    setCopied(await send(shareText(withoutYear.format(begin), shared, link)));
   }
 
   return (
     <div>
       {group.link && (
         <div className="mb-3">
-          <TextField
-            key={group.link}
-            label="Link"
-            name="link"
-            defaultValue={group.link}
-            readOnly
-            onFocus={(event) => event.currentTarget.select()}
-          />
+          <LinkField link={group.link} />
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -104,6 +102,17 @@ export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Da
     </div>
   );
 }
+
+export const LinkField = ({ link }: { link: string }) => (
+  <TextField
+    key={link}
+    label="Link"
+    name="link"
+    defaultValue={link}
+    readOnly
+    onFocus={(event) => event.currentTarget.select()}
+  />
+);
 
 /** On the page to edit a session, because a full session needs no care: nobody has to turn off its link. */
 export const TurnOffLink = ({ scheduleId }: { scheduleId: string }) => (

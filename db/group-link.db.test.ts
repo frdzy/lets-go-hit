@@ -274,3 +274,101 @@ test("someone who joined and moves up from the waitlist gets the email at their 
     for (let i = 1; i < queries.inviteLimits.perAddress; i++) await queries.inviteMovedUp(db, movedUp[0]!);
     expect(await queries.inviteMovedUp(db, movedUp[0]!)).toBeNull();
   }));
+
+/** Olive offers two singles courts with one link. */
+async function setUpTwo(db: Db) {
+  const people = await setUp(db, "singles");
+  const second = await queries.addSchedule(db, people.olive, {
+    beginTimestamp: new Date(begin.getTime() + 24 * 60 * 60 * 1000),
+    court: { kind: "needed" },
+    format: "singles",
+  });
+  const made = await queries.makeLinkForSeveral(
+    db,
+    people.olive,
+    [people.schedule, second, second],
+    timeZone,
+  );
+  if (!made || "refused" in made) throw new Error(`Refused: ${JSON.stringify(made)}`);
+  return { ...people, second, secret: made.secret };
+}
+const join = (db: Db, person: string, secret: string, chosen: string) =>
+  queries.joinWithGroupLink(db, person, secret, undefined, undefined, chosen);
+
+test("one link for several shows which are full, and no player's name", () =>
+  withTestDb(async (db) => {
+    const { gus, schedule, second, secret } = await setUpTwo(db);
+    expect(await join(db, gus, secret, schedule)).toEqual({ scheduleId: schedule });
+    const found = await queries.findGroupLink(db, null, secret);
+    expect(found).toMatchObject({
+      kind: "several",
+      createdBy: "Olive",
+      sessions: [
+        { id: schedule, isOpen: false, format: "singles" },
+        { id: second, isOpen: true, format: "singles" },
+      ],
+    });
+    expect(JSON.stringify(found)).not.toContain("Gus");
+  }));
+
+test("with one link for several, each person takes one, and another only after a no", () =>
+  withTestDb(async (db) => {
+    const { olive, gus, sam, schedule, second, secret } = await setUpTwo(db);
+    await join(db, gus, secret, schedule);
+    // A second press leads to the one that they have.
+    expect(await join(db, gus, secret, second)).toEqual({ scheduleId: schedule });
+    expect(await queries.findGroupLink(db, gus, secret)).toEqual({ kind: "player", scheduleId: schedule });
+    expect(await join(db, sam, secret, schedule)).toEqual({ refused: "full" });
+    expect(await names(db, olive, second)).toEqual([["Olive", "confirmed"]]);
+
+    await queries.answerSchedule(db, gus, schedule, "declined");
+    expect(await queries.findGroupLink(db, gus, secret)).toMatchObject({ kind: "several" });
+    expect(await join(db, gus, secret, second)).toEqual({ scheduleId: second });
+    expect(await join(db, sam, secret, schedule)).toEqual({ scheduleId: schedule });
+  }));
+
+test("a session leaves a link for several when it is deleted, turned off or not the one of the link", () =>
+  withTestDb(async (db) => {
+    const { olive, gus, schedule, second, secret } = await setUpTwo(db);
+    // Without a choice, nobody lands in a session that they did not pick.
+    expect(await queries.joinWithGroupLink(db, gus, secret)).toEqual({ refused: "gone" });
+    expect(await join(db, gus, secret, "other")).toEqual({ refused: "gone" });
+    await queries.turnOffGroupLink(db, olive, schedule);
+    expect(await join(db, gus, secret, schedule)).toEqual({ refused: "gone" });
+    // One is left, so the link is like any other.
+    expect(await queries.findGroupLink(db, gus, secret)).toMatchObject({ kind: "open" });
+    await queries.deleteSchedule(db, olive, second);
+    expect(await queries.findGroupLink(db, gus, secret)).toBeNull();
+  }));
+
+test("someone who was removed from one session does not see it in a link for several", () =>
+  withTestDb(async (db) => {
+    const { olive, gus, schedule, second, secret } = await setUpTwo(db);
+    await join(db, gus, secret, schedule);
+    const player = (await queries.findSchedule(db, olive, schedule))!.players.find(
+      ({ name }) => name === "Gus",
+    );
+    await queries.removePlayer(db, olive, schedule, player!.id);
+    expect(await queries.findGroupLink(db, gus, secret)).toMatchObject({
+      kind: "several",
+      sessions: [{ id: second }],
+    });
+    expect(await join(db, gus, secret, schedule)).toEqual({ refused: "removed" });
+  }));
+
+test("only the maker makes one link for several, and not for a session that has begun or of a team", () =>
+  withTestDb(async (db) => {
+    const { olive, gus, schedule, second } = await setUpTwo(db);
+    const make = (by: string, ...ids: string[]) => queries.makeLinkForSeveral(db, by, ids, timeZone);
+    expect(await make(gus, schedule, second)).toBeNull();
+    expect(await make(olive, schedule, "other")).toBeNull();
+    expect(await make(olive)).toBeNull();
+    const teamId = await queries.addTeam(db, olive, "Aces");
+    await db.update(schedules).set({ teamId }).where(eq(schedules.id, second));
+    expect(await make(olive, schedule, second)).toBeNull();
+    await db
+      .update(schedules)
+      .set({ beginTimestamp: new Date(0) })
+      .where(eq(schedules.id, schedule));
+    expect(await make(olive, schedule)).toEqual({ refused: "over" });
+  }));
