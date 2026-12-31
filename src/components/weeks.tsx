@@ -2,7 +2,6 @@ import { Link, useHydrated } from "@tanstack/react-router";
 import { dayOf, isComing, threeWeeks } from "../../lib/calendar.ts";
 import { markOf, type CourtKind, type Format, type Player } from "../../lib/places.ts";
 import { SmallCourt } from "./small-court.tsx";
-import { pinned } from "./ui.tsx";
 
 type Session = {
   id: string;
@@ -21,8 +20,8 @@ export const short = new Intl.DateTimeFormat(undefined, { month: "short", day: "
 const cell = "flex min-h-14 flex-col items-center gap-1.5 rounded-md px-0.5 py-1";
 const press = `${cell} hover:bg-current/5 active:opacity-75`;
 
-export const Weekdays = ({ className }: { className?: string }) => (
-  <thead className={className}>
+export const Weekdays = () => (
+  <thead>
     <tr>
       {weekdays.map((name) => (
         <th key={name} scope="col" abbr={name} className="pb-1 text-sm font-medium">
@@ -36,51 +35,41 @@ export const Weekdays = ({ className }: { className?: string }) => (
 
 /**
  * Three weeks with a small court for each session. A day with a session leads to it in the list, and an
- * empty one to a new session. This week is a table of its own, because it stays in place while the other
- * two and the list scroll under it. Only the browser knows which day it is, so the days fill in after it
- * loads.
+ * empty one to a new session. Only the browser knows which day it is, so the days fill in after it loads.
  */
 export function Weeks({ sessions, now }: { sessions: Session[]; now: Date }) {
   const today = useHydrated() ? dayOf(now) : null;
-  const [first, ...others] = threeWeeks(today ?? "2000-01-01");
-  const row = (week: string[], className?: string) => (
-    <tr key={week[0]} className={className}>
-      {week.map((day) => (
-        <td
-          key={day}
-          aria-current={day === today ? "date" : undefined}
-          className="p-0.5 align-top text-sm aria-[current=date]:font-semibold"
-        >
-          {today ? (
-            <Day
-              day={day}
-              today={today}
-              isFirst={day === first![0]}
-              now={now}
-              sessions={sessions.filter(({ beginTimestamp }) => dayOf(beginTimestamp) === day)}
-            />
-          ) : (
-            <div className={cell} />
-          )}
-        </td>
-      ))}
-    </tr>
-  );
+  const weeks = threeWeeks(today ?? "2000-01-01");
   return (
-    <>
-      <div className={`top-34 border-b border-current/15 ${pinned}`}>
-        <table className="w-full table-fixed">
-          <caption className="sr-only">This week</caption>
-          <Weekdays />
-          <tbody>{row(first!, "border-t border-current/15")}</tbody>
-        </table>
-      </div>
-      <table className="mb-8 w-full table-fixed">
-        <caption className="sr-only">The two weeks after it</caption>
-        <Weekdays className="sr-only" />
-        <tbody className="divide-y divide-current/15">{others.map((week) => row(week))}</tbody>
-      </table>
-    </>
+    <table className="-mt-7 mb-4 w-full table-fixed lg:-mt-4">
+      <caption className="sr-only">This week and the two after it</caption>
+      <Weekdays />
+      <tbody className="divide-y divide-current/15 border-t border-current/15">
+        {weeks.map((week) => (
+          <tr key={week[0]}>
+            {week.map((day) => (
+              <td
+                key={day}
+                aria-current={day === today ? "date" : undefined}
+                className="p-0.5 align-top text-sm aria-[current=date]:font-semibold"
+              >
+                {today ? (
+                  <Day
+                    day={day}
+                    today={today}
+                    isFirst={day === weeks[0]![0]}
+                    now={now}
+                    sessions={sessions.filter(({ beginTimestamp }) => dayOf(beginTimestamp) === day)}
+                  />
+                ) : (
+                  <div className={cell} />
+                )}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

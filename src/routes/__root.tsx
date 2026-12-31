@@ -1,8 +1,8 @@
-import { createRootRoute, HeadContent, Link, Outlet, Scripts, useLocation } from "@tanstack/react-router";
-import { ActionForm } from "../components/action-form.tsx";
+import { createRootRoute, HeadContent, Link, Outlet, Scripts } from "@tanstack/react-router";
 import { ChangesProvider } from "../components/changes.tsx";
-import { button, plainButton, SubmitButton, tab } from "../components/ui.tsx";
-import { getMe, signOut } from "../server/account.functions.ts";
+import { Logo, Menu, NewSession, SideBar } from "../components/main-nav.tsx";
+import { plainButton } from "../components/ui.tsx";
+import { getMe } from "../server/account.functions.ts";
 import styles from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -28,8 +28,6 @@ export const Route = createRootRoute({
 
 function Root() {
   const me = Route.useLoaderData();
-  // The calendar is the start page, so the address of one session does not begin with it.
-  const inCalendar = useLocation({ select: ({ pathname }) => pathname.startsWith("/schedules/") });
   return (
     <html lang="en">
       <head>
@@ -38,52 +36,32 @@ function Root() {
       <body>
         <ChangesProvider>
           {/*
-           * Two pages mark themselves. The calendar pins the header. The page of a session has a way back in
-           * place of the header, and its own frame, because its lines go from side to side.
+           * The page of a session marks itself. It has a way back in place of the bar at the top, and its own
+           * frame, because its lines go from side to side.
            */}
-          <div className="group mx-auto max-w-2xl px-4 has-[[data-session]]:max-w-none has-[[data-session]]:px-0">
+          <div className={`group ${me ? "lg:pl-56" : ""}`}>
+            {me && <SideBar />}
             <header
-              // The look of `pinned` in ui.tsx, only on the calendar
-              className="top-0 z-1 flex h-18 items-center justify-between gap-x-6 bg-white group-has-[[data-calendar]]:tall:sticky group-has-[[data-session]]:hidden dark:bg-neutral-950"
+              // Not in place on a low screen, such as a phone on its side: the page needs the room.
+              className={`top-0 z-2 bg-white group-has-[[data-session]]:hidden tall:sticky dark:bg-neutral-950 ${
+                me ? "lg:hidden" : ""
+              }`}
             >
-              <Link to="/" className="flex shrink-0 items-center gap-2 text-lg font-semibold">
-                <img src="/logo.svg" alt="" className="size-8" />
-                Got a Court
-              </Link>
-              {me ? (
-                <div className="flex min-w-0 items-center gap-2">
-                  <Link to="/account" className={`${tab} min-w-0 truncate`}>
-                    {me.name || me.email}
+              <div className="mx-auto flex h-18 max-w-2xl items-center justify-between gap-2 px-4">
+                <Logo />
+                {me ? (
+                  <div className="flex items-center gap-2">
+                    <NewSession />
+                    <Menu />
+                  </div>
+                ) : (
+                  <Link to="/login" className={plainButton}>
+                    Sign in
                   </Link>
-                  <ActionForm action={signOut} problem="Could not sign out. Try again." reload>
-                    <SubmitButton className={`${plainButton} whitespace-nowrap`}>Sign out</SubmitButton>
-                  </ActionForm>
-                </div>
-              ) : (
-                <Link to="/login" className={button}>
-                  Sign in
-                </Link>
-              )}
+                )}
+              </div>
             </header>
-            {me && (
-              <nav className="flex flex-wrap gap-1 border-b border-current/15 pb-3 group-has-[[data-session]]:hidden">
-                <Link
-                  to="/"
-                  activeOptions={{ exact: true, includeSearch: false }}
-                  aria-current={inCalendar ? "page" : undefined}
-                  className={tab}
-                >
-                  Calendar
-                </Link>
-                <Link to="/court-locations" className={tab}>
-                  Courts
-                </Link>
-                <Link to="/teams" className={tab}>
-                  Teams
-                </Link>
-              </nav>
-            )}
-            <main className="py-8 group-has-[[data-session]]:py-0">
+            <main className="mx-auto max-w-2xl px-4 py-8 group-has-[[data-session]]:max-w-none group-has-[[data-session]]:p-0">
               <Outlet />
             </main>
           </div>

@@ -1,14 +1,15 @@
 import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 import { z } from "zod";
 import { isComing } from "../../lib/calendar.ts";
 import { answersFor, formatName, statusText } from "../../lib/places.ts";
 import { AnswerForm } from "../components/answer-form.tsx";
+import { BackToCalendar } from "../components/back-to-calendar.tsx";
 import { useChanges } from "../components/changes.tsx";
 import { CourtLine } from "../components/court-line.tsx";
+import { Explainer } from "../components/explainer.tsx";
 import { SmallCourt } from "../components/small-court.tsx";
 import { Time } from "../components/time.tsx";
-import { button, link, List, Loading, nameOr, pinned, plainButton, tab } from "../components/ui.tsx";
+import { button, Heading, link, List, Loading, nameOr, plainButton } from "../components/ui.tsx";
 import { Weeks } from "../components/weeks.tsx";
 import { getHome } from "../server/schedules.functions.ts";
 import { Route as Root } from "./__root.tsx";
@@ -22,34 +23,19 @@ export const Route = createFileRoute("/")({
   pendingComponent: Pending,
 });
 
-const Page = ({ children }: { children: ReactNode }) => (
-  <>
-    {/* The header in __root.tsx, this and the first week stay in place. Each has the height that the next starts at. */}
-    <div data-calendar className={`-mt-3 mb-5 flex h-16 items-center justify-between gap-4 top-18 ${pinned}`}>
-      <h1 className="text-2xl font-semibold">Calendar</h1>
-      <Link to="/schedules/new" className={button}>
-        New session
-      </Link>
-    </div>
-    <div className="mb-4 flex gap-1">
-      {([undefined, "myPast"] as const).map((type) => (
-        <Link key={type ?? ""} to="/" search={{ type }} activeOptions={{ exact: true }} className={tab}>
-          {type ? "Past" : "Upcoming"}
-        </Link>
-      ))}
-    </div>
-    {children}
-  </>
-);
+/** The calendar shows what it is, so only a screen reader says it. */
+const Title = ({ past }: { past: boolean }) =>
+  past ? <Heading title="Past sessions" /> : <h1 className="sr-only">Calendar</h1>;
 
 function Pending() {
+  const { type } = Route.useSearch();
   // A visitor gets another start page, so do not promise a list yet.
-  return Root.useLoaderData() ? (
-    <Page>
+  const isSignedIn = !!Root.useLoaderData();
+  return (
+    <>
+      {isSignedIn && <Title past={!!type} />}
       <Loading />
-    </Page>
-  ) : (
-    <Loading />
+    </>
   );
 }
 
@@ -60,33 +46,44 @@ function Home() {
   const { type } = Route.useSearch();
   const home = Route.useLoaderData();
 
-  if (!home)
-    return (
-      <div className="space-y-6 py-12 text-center">
-        <h1 className="text-3xl font-semibold">Got a court?</h1>
-        <Link to="/login" className={button}>
-          Get started
-        </Link>
-      </div>
-    );
+  if (!home) return <Welcome />;
 
   const sessions = home.schedules.filter(({ id }) => !shows("deleted", id)).map(withMyAnswer);
   const list = type ? sessions : sessions.filter((each) => isComing(each.beginTimestamp, home.now));
   return (
-    <Page>
-      {!type && <Weeks sessions={sessions} now={home.now} />}
+    <>
+      <Title past={!!type} />
+      {!type && (
+        <BackToCalendar>
+          <Weeks sessions={sessions} now={home.now} />
+        </BackToCalendar>
+      )}
       {list.length === 0 ? (
         <p>No sessions yet</p>
       ) : (
-        <List>
-          {list.map((session) => (
-            <Item key={session.id} session={session} canAct={!type} />
-          ))}
-        </List>
+        // Room under the last one for the button that brings the calendar back
+        <div className="pb-12">
+          <List>
+            {list.map((session) => (
+              <Item key={session.id} session={session} canAct={!type} />
+            ))}
+          </List>
+        </div>
       )}
-    </Page>
+    </>
   );
 }
+
+/** The start page for someone who is signed out. */
+const Welcome = () => (
+  <div className="mx-auto max-w-md space-y-5 text-center">
+    <h1 className="text-4xl font-semibold tracking-tight">Got a court?</h1>
+    <Explainer />
+    <Link to="/login" search={{ next: "new" }} className={`${button} text-lg`}>
+      Set up a game
+    </Link>
+  </div>
+);
 
 function Item({ session, canAct }: { session: Session; canAct: boolean }) {
   const { id, beginTimestamp, endTimestamp, court, format, players, mine } = session;

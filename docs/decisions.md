@@ -42,6 +42,14 @@ People come from the calendar, so the page begins with the same week and the sam
 
 Someone who types `.ccom` can fix it right away, in place of a wait for a code that cannot come. The page compares the ending with a short list, so it asks no server. The list is not complete, so the same address goes through the second time. The cost: a slip before the dot, such as `gmial.com`, gets no warning. The message after it asks people to check their spelling. The app cannot skip addresses it does not know, because the first code makes the account.
 
+## 2026-12-30: A bar on the left on a large screen, a menu on a phone, and a calendar that scrolls away
+
+Three rows at the top left a phone little room for the sessions. Now one row has the logo, "New session" and a menu, and nothing else stays in place. A large screen has the room, so there every page is in sight on the left. The cost: on a phone, another page is one press further away, and so is another day once the calendar is out of sight. See [the design](superpowers/specs/2026-12-30-navigation-design.md).
+
+## 2026-12-30: A visitor sees how one link fills a court
+
+A single chat can count its own reactions, so the page shows what a chat cannot do: one link in many chats, and the places go to the first who answer. It has only the types of game that the app can do today. See [the design](superpowers/specs/2026-12-30-navigation-design.md).
+
 ## 2026-12-30: The app is called Got a Court, and its logo is the small court in a chat bubble
 
 The court is the mark that a session with a booking and three of four players already has in the calendar: there is a court, and one place is open. The bubble makes it a message, because the name is what a friend asks in a chat. Without the bubble, the court looked like a window, and the same mark would mean both a session and the app. The repository and the Worker keep their old names, because a new name for the Worker would make a second one.

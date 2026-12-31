@@ -70,6 +70,7 @@ To see what was sent, open the preview's logs in Cloudflare, under Workers & Pag
 
 - [ ] Put Hyperdrive between the Worker and Postgres. It keeps connections open, so a request does not wait for a new one. Create it with the direct address, and use its binding in `db/client.ts` in place of `DATABASE_URL`.
 - [ ] Limit the key of the Cloudflare build to one Worker, once Workers Builds takes such a key. Today the key can change every Worker in the account, with the live app, and code in any branch of this repository can use it. Only a separate Cloudflare account would prevent that, and it is too much work for what it protects now. So we accept this risk: only collaborators can push, and there are no real users yet. Decide again when either changes.
+- [ ] Give a team one link to its next sessions, with who is in, to pin in its chat. Then add "Team practice" to the start page. See the [design](docs/superpowers/specs/2026-12-30-navigation-design.md), also for three smaller ideas.
 - [ ] Show a card with the time and the court when a group link is posted in a chat. It needs a public ID in the link, with the secret still after `#`. See the [design](docs/superpowers/specs/2026-12-27-group-link-design.md).
 - [ ] Delete a team, or give it another captain. First decide who may see the names in its sessions after that.
 - [ ] Tell someone new about the yes or the no to them. Today they see it only when they look.

@@ -60,7 +60,10 @@ function Session({ schedule }: { schedule: Awaited<ReturnType<typeof getSchedule
   return (
     // The frame in __root.tsx makes room for a page with this mark.
     <div data-session className="flex min-h-dvh flex-col">
-      <nav className="sticky top-0 z-1 border-b border-current/15 bg-white dark:bg-neutral-950">
+      <nav
+        aria-label="Session"
+        className="sticky top-0 z-1 border-b border-current/15 bg-white dark:bg-neutral-950"
+      >
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4 font-medium">
           <Link to="/" className="flex h-12 items-center gap-1">
             <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor">

@@ -40,9 +40,35 @@ const sampleUser = async (page: Page, name: string) => {
   await page.goto("/login");
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
+  // Sign-in loads a new page. Before its styles are there, the bars of both screen sizes count as visible.
+  await page.waitForLoadState();
 };
 
 const main = (page: Page) => page.getByRole("main");
+
+const isPhone = () => test.info().project.name === "phone";
+/** The links to all pages: always there on a large screen, and in a menu on a phone. */
+async function pages(page: Page) {
+  const nav = page.getByRole("navigation", { name: "Main" });
+  if (isPhone()) await page.getByRole("button", { name: "Menu" }).click();
+  await expect(nav).toBeVisible();
+  return nav;
+}
+const goTo = async (page: Page, name: string) =>
+  (await pages(page)).getByRole("link", { name, exact: true }).click();
+const signOut = async (page: Page) => (await pages(page)).getByRole("button", { name: "Sign out" }).click();
+/** Checks that this page, and no other, is marked as the one that is open. */
+async function isOpen(page: Page, name: string) {
+  const nav = await pages(page);
+  await expect(nav.getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.locator("[aria-current]")).toHaveCount(1);
+  if (!isPhone()) return;
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+}
+/** What the page of a session has at its top: the way back, and "Edit" for its maker. */
+const top = (page: Page) => page.getByRole("navigation", { name: "Session" });
+const goBack = (page: Page) => top(page).getByRole("link", { name: "Calendar" }).click();
 
 /** Who plays and who does not, on the page of a session and on the pages of the links. */
 const who = (page: Page, game: string) => page.getByRole("region", { name: game, exact: true });
@@ -101,7 +127,7 @@ test("a new person signs in with a code and gives a name", async ({ page }) => {
   const home = page.getByRole("link", { name: "Got a Court", exact: true });
   await expect(home).toBeVisible();
   await expect(home.locator("img"), "the logo loads").not.toHaveJSProperty("naturalWidth", 0);
-  await page.getByRole("link", { name: "Get started" }).click();
+  await page.getByRole("link", { name: "Set up a game" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
 
@@ -115,11 +141,16 @@ test("a new person signs in with a code and gives a name", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "What is your name?" })).toBeVisible();
   await page.getByLabel("Name").fill("Nia");
   await page.getByRole("button", { name: "Save" }).click();
+  // They came to set up a game.
+  await expect(page.getByRole("heading", { name: "New session" })).toBeVisible();
+  await expect(page).toHaveURL("/schedules/new");
+  await goTo(page, "Your account");
+  await expect(page.getByLabel("Name")).toHaveValue("Nia");
+  await goTo(page, "Calendar");
   await expect(page.getByText("No sessions yet")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Nia" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();
+  await signOut(page);
+  await expect(page.getByRole("link", { name: "Set up a game" })).toBeVisible();
   await page.goto("/schedules/new");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
@@ -183,16 +214,15 @@ test("add a court and a session with a booking, change both, then delete all", a
   const court = unique("Court");
   await sampleUser(page, "Empty");
 
-  await page.getByRole("link", { name: "Courts" }).click();
+  await goTo(page, "Courts");
   await page.getByRole("link", { name: "New court" }).click();
   await page.getByLabel("Name").fill(court);
   await page.getByLabel("Address").fill("1 Made-up Road");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(main(page).getByRole("link", { name: court })).toBeVisible();
 
-  const tabs = page.getByRole("navigation");
-  await tabs.getByRole("link", { name: "Calendar" }).click();
-  await page.getByRole("link", { name: "New session" }).first().click();
+  // "New session" is in reach on every page.
+  await page.getByRole("link", { name: "New session" }).click();
   await page.getByLabel("Begin").fill("2035-03-04T18:30");
   await page.getByRole("button", { name: "Booked" }).click();
   await expect(page.getByLabel("Booked from")).toHaveValue("2035-03-04T18:30");
@@ -213,14 +243,15 @@ test("add a court and a session with a booking, change both, then delete all", a
   const way = await page.getByRole("link", { name: "Directions" }).getAttribute("href");
   expect(new URL(way!).searchParams.get("destination")).toBe(`${court}, 1 Made-up Road`);
   await fits(page);
-  // One link back takes the place of the header.
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeHidden();
-  await expect(tabs.getByRole("link")).toHaveText(["Calendar", "Edit"]);
+  // One link back takes the place of the bar at the top. On a large screen, the one on the left stays.
+  await expect(top(page).getByRole("link")).toHaveText(["Calendar", "Edit"]);
+  await expect(page.getByRole("button", { name: "Menu" })).toBeHidden();
+  if (!isPhone()) await isOpen(page, "Calendar");
 
   // A new time for the session does not move the booking, so the page shows both
   await page.getByRole("link", { name: "Edit" }).click();
   await expect(page.getByLabel("Begin")).toHaveValue("2035-03-04T18:30");
-  await expect(tabs.getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+  await isOpen(page, "Calendar");
   await expect(page.getByLabel("Booked until")).toHaveValue("2035-03-04T20:00");
   await page.getByLabel("Begin").fill("2035-03-04T19:00");
   await page.getByLabel("End (optional)").fill("2035-03-04T21:00");
@@ -229,7 +260,7 @@ test("add a court and a session with a booking, change both, then delete all", a
   await expect(page.getByRole("heading", { level: 1 })).toContainText("9:00");
   await expect(main(page)).toContainText("Court booked 6:30");
 
-  await tabs.getByRole("link", { name: "Calendar" }).click();
+  await goBack(page);
   const session = main(page).getByRole("listitem").filter({ hasText: court });
   await expect(session).toContainText("Mar 4, 2035");
   await expect(session.getByRole("img", { name: "Court booked, 1 of 2 players" })).toBeVisible();
@@ -241,7 +272,7 @@ test("add a court and a session with a booking, change both, then delete all", a
   await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
   await expect(session).toBeHidden();
 
-  await tabs.getByRole("link", { name: "Courts" }).click();
+  await goTo(page, "Courts");
   await main(page).getByRole("link", { name: court }).click();
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("heading", { name: "Courts" })).toBeVisible();
@@ -287,7 +318,7 @@ test("a day in the weeks leads to a new session, then to that session in the lis
   );
 
   // A second one on the same day, later, as a walk-on
-  await page.getByRole("link", { name: "Calendar" }).click();
+  await goBack(page);
   await page.getByRole("link", { name: "New session", exact: true }).click();
   await page.getByLabel("Begin").fill(begin.replace("18:00", "20:00"));
   await page.getByLabel("Game").selectOption("Doubles");
@@ -303,7 +334,7 @@ test("a day in the weeks leads to a new session, then to that session in the lis
     day: "numeric",
     year: "numeric",
   });
-  await page.getByRole("link", { name: "Calendar" }).click();
+  await goBack(page);
   const both = weeks.getByRole("link", {
     name: `${date.split(",")[0]}: Needs a court, 1 of 2 players; Walk-on, 1 of 4 players`,
   });
@@ -324,7 +355,7 @@ test("a day in the weeks leads to a new session, then to that session in the lis
   await page.getByRole("button", { name: "Save" }).click();
   await expect(main(page)).toContainText("Court booked until 7:30");
   await outlineIs(mark(page), "solid");
-  await page.getByRole("link", { name: "Calendar" }).click();
+  await goBack(page);
   await expect(list.first()).toContainText("Made-up Tennis Club until 7:30");
   await expect(list.getByRole("link", { name: "Add court" })).toBeHidden();
 });
@@ -365,8 +396,8 @@ test("a player sees a session and confirms, but cannot change it", async ({ page
   await page.goto(`${address}/edit`);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();
+  await signOut(page);
+  await expect(page.getByRole("link", { name: "Set up a game" })).toBeVisible();
   await sampleUser(page, "Empty");
   await page.goto(address);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
@@ -553,7 +584,7 @@ test("the page of a session opens the week into the session, with the answer in 
 
   // One column at every size, and all of it in sight without scrolling
   const parts = [
-    page.getByRole("navigation"),
+    top(page),
     week,
     page.getByRole("heading", { level: 1 }),
     page.getByText("No court yet"),
@@ -567,7 +598,9 @@ test("the page of a session opens the week into the session, with the answer in 
   expect(boxes[0]!.top).toBe(0);
   const answer = boxes.at(-1)!;
   expect(answer.bottom).toBeCloseTo(screen.height, 0);
-  expect(answer.right - answer.left, "its line goes from side to side").toBeCloseTo(screen.width, 0);
+  const left = isPhone() ? 0 : (await boxOf(page.getByRole("navigation", { name: "Main" }))).right;
+  expect(answer.right, "its line goes to the side").toBeCloseTo(screen.width, 0);
+  expect(answer.left, "and begins at the other, or next to the bar on the left").toBeCloseTo(left, -2);
   const button = await boxOf(bar(page).getByRole("button", { name: "Invite" }));
   expect(button.right, "its button ends where the column ends").toBeCloseTo(boxes[1]!.right, 0);
 
@@ -580,43 +613,141 @@ test("the page of a session opens the week into the session, with the answer in 
   expect((await boxOf(who(page, "Doubles"))).bottom).toBeLessThanOrEqual((await boxOf(bar(page))).top);
 });
 
-test("the top of the calendar stays in place, and a session has the same width", async ({ page }) => {
+test("the calendar scrolls away with the list, and a button brings it back", async ({ page }) => {
   await sampleUser(page, "Large");
-  const thisWeek = page.getByRole("table", { name: "This week" });
-  const others = page.getByRole("table", { name: "The two weeks after it" });
-  const stays = [
-    page.getByRole("link", { name: "Got a Court" }),
-    page.getByRole("button", { name: "Sign out" }),
-    page.getByRole("heading", { name: "Calendar" }),
-    page.getByRole("link", { name: "New session", exact: true }),
-    thisWeek,
-  ];
+  const weeks = page.getByRole("table");
+  const back = page.getByRole("button", { name: "Calendar" });
   const items = main(page).getByRole("listitem");
   await expect(items).toHaveCount(50);
-  await expect(thisWeek.locator('[aria-current="date"]')).toHaveCount(1);
+  await expect(weeks.locator('[aria-current="date"]')).toHaveCount(1);
+  await expect(back).toBeHidden();
   await scrollToEnd(page);
-  await expect(items.last()).toBeInViewport();
+  await expect(items.last()).toBeInViewport({ ratio: 1 });
+  await expect(weeks).not.toBeInViewport();
+  await expect(back).toBeInViewport({ ratio: 1 });
+  expect((await boxOf(items.last())).bottom, "the button covers nothing").toBeLessThanOrEqual(
+    (await boxOf(back)).top,
+  );
+  const stays = [
+    page.getByRole("link", { name: "Got a Court" }),
+    page.getByRole("link", { name: "New session", exact: true }),
+    page.getByRole("button", { name: isPhone() ? "Menu" : "Sign out" }),
+  ];
   for (const part of stays) await expect(part).toBeInViewport({ ratio: 1 });
-  await expect(others).not.toBeInViewport();
+  await fits(page);
 
-  // A day of the calendar leads to its session, and nothing covers it.
-  const id = await items.nth(20).getAttribute("id");
-  await page.evaluate((id) => (window.location.hash = id!), id);
-  await expect(items.nth(20)).toBeInViewport({ ratio: 1 });
-  expect((await boxOf(items.nth(20))).top).toBeGreaterThanOrEqual((await boxOf(thisWeek)).bottom);
+  await back.click();
+  await expect(weeks).toBeInViewport({ ratio: 1 });
+  await expect(back).toBeHidden();
 
+  // A day leads to its session, and nothing covers it. After the way back, the same day does it again.
+  const day = weeks.locator('a[href*="#"]').last();
+  const id = (await day.getAttribute("href"))!.split("#")[1]!;
+  const chosen = page.locator(`[id="${id}"]`);
+  const barEnds = isPhone() ? (await boxOf(page.getByRole("banner"))).bottom : 0;
+  for (let press = 1; press <= 2; press++) {
+    await day.click();
+    await expect(chosen).toBeInViewport({ ratio: 1 });
+    await expect(weeks).not.toBeInViewport();
+    expect((await boxOf(chosen)).top).toBeGreaterThanOrEqual(barEnds);
+    await back.click();
+    await expect(weeks).toBeInViewport({ ratio: 1 });
+    await expect(page).toHaveURL("/");
+  }
+
+  // A session has the same width as the list.
   const list = await boxOf(main(page).getByRole("list"));
   await items.nth(20).getByRole("link").first().click();
   await expect(bar(page)).toBeVisible();
   const column = await boxOf(main(page).getByRole("region", { name: /^(Singles|Doubles)/ }));
   expect([column.left, column.right]).toEqual([list.left, list.right]);
 
-  // On a low screen the list needs the room.
+  // On a low screen, the page needs the room of the bar at the top.
+  if (!isPhone()) return;
   await page.goBack();
   await expect(items).toHaveCount(50);
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 400 });
   await scrollToEnd(page);
-  await expect(thisWeek).not.toBeInViewport();
+  await expect(page.getByRole("banner")).not.toBeInViewport();
+});
+
+test("the menu closes with a press next to it", async ({ page }) => {
+  test.skip(!isPhone(), "a large screen has no menu");
+  await sampleUser(page, "Empty");
+  const nav = await pages(page);
+  await expect(nav.getByRole("link")).toHaveText([
+    "Calendar",
+    "Past sessions",
+    "Teams",
+    "Courts",
+    "Your account",
+  ]);
+  await fits(page);
+  const { bottom } = await boxOf(nav);
+  await page.mouse.click(20, bottom + 40);
+  await expect(nav).toBeHidden();
+});
+
+type Move = { part: "ball" | "link"; said: number; game: string };
+/** Notes each part of the picture that moves, with what the picture shows when it starts. */
+const noteMoves = (page: Page) =>
+  page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...how) {
+      const { dataset } = document.documentElement;
+      const picture = this.parentElement!;
+      const answers = [...picture.querySelectorAll("[data-answer]")];
+      const move = {
+        part: this.matches("[data-ball]") ? "ball" : "link",
+        said: answers.filter((answer) => Number(getComputedStyle(answer).opacity) > 0).length,
+        game: picture.querySelector("p")!.textContent,
+      };
+      dataset.moves = JSON.stringify([...JSON.parse(dataset.moves ?? "[]"), move]);
+      return animate.apply(this, how);
+    };
+  });
+const moves = (page: Page) =>
+  page.evaluate(() => JSON.parse(document.documentElement.dataset.moves ?? "[]") as Move[]);
+/** Each yes shows before its ball leaves, and the game counts it only after that. */
+const balls: Move[] = [
+  { part: "ball", said: 1, game: "Doubles: 1 of 4" },
+  { part: "ball", said: 2, game: "Doubles: 2 of 4" },
+  { part: "ball", said: 3, game: "Doubles: 3 of 4" },
+  { part: "ball", said: 4, game: "Full" },
+];
+
+test("a visitor sees how it works, for the kind of game that they choose", async ({ page }) => {
+  await noteMoves(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Got a court?" })).toBeVisible();
+  const picture = main(page).getByRole("img", { name: /^One link goes to/ });
+  // It moves, up to the one who gets no place.
+  await expect(picture).toContainText("Doubles: 1 of 4");
+  await expect(picture).toContainText("Full. Zoe’s on the waitlist", { timeout: 15_000 });
+  const link: Move = { part: "link", said: 0, game: "Doubles: 1 of 4" };
+  expect(await moves(page)).toEqual([link, link, link, ...balls]);
+
+  const league = page.getByRole("button", { name: "Flex league" });
+  await league.click();
+  await expect(league).toHaveAttribute("aria-pressed", "true");
+  await expect(main(page)).toContainText("Send your open time to everyone you still have to play.");
+  await expect(picture).toContainText("Singles: 1 of 2");
+  await expect(picture).toContainText("Full. Sam’s on the waitlist", { timeout: 10_000 });
+  await fits(page);
+  // The choice stays.
+  await expect(picture).toContainText("Singles: 1 of 2");
+  await expect(league).toHaveAttribute("aria-pressed", "true");
+});
+
+test("only the ball moves for a visitor who wants less motion", async ({ page }) => {
+  await noteMoves(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const picture = main(page).getByRole("img", { name: /^One link goes to/ });
+  await expect(picture).toContainText("Doubles: 1 of 4");
+  await expect(picture).toContainText("Doubles: 2 of 4");
+  await expect(picture).toContainText("Full. Zoe’s on the waitlist", { timeout: 15_000 });
+  expect(await moves(page)).toEqual(balls);
 });
 
 /** Empty makes a link for a group on the open session. */
@@ -654,7 +785,8 @@ test("a group joins with one link: someone new, then someone with an account", a
 
   // The link leads to the session from now on
   await friend.goto("/");
-  await expect(friend.getByRole("link", { name: "Nia" })).toBeVisible();
+  await goTo(friend, "Your account");
+  await expect(friend.getByLabel("Name")).toHaveValue("Nia");
   await friend.goto(link);
   await expect(friend.getByText("You’re in")).toBeVisible();
 
@@ -701,7 +833,7 @@ test("a guest of a team sees no names until someone shows them", async ({ page, 
   page.on("dialog", (dialog) => dialog.accept());
 
   await sampleUser(page, "Empty");
-  await page.getByRole("link", { name: "Teams" }).click();
+  await goTo(page, "Teams");
   await page.getByRole("link", { name: "New team" }).click();
   await page.getByLabel("Name").fill(team);
   await page.getByRole("button", { name: "Save" }).click();
@@ -711,7 +843,7 @@ test("a guest of a team sees no names until someone shows them", async ({ page, 
 
   const teamSession = async () => {
     await page.goto(teamPage);
-    await page.getByRole("link", { name: "New session" }).click();
+    await page.getByRole("link", { name: "New team session" }).click();
     await expect(page.getByLabel("Team").locator("option:checked")).toHaveText(team);
     const year = 2040 + Math.floor(Math.random() * 50);
     await page.getByLabel("Begin").fill(`${year}-06-15T18:00`);
@@ -816,11 +948,9 @@ test("each click shows something before the server answers", async ({ page }) =>
   await expect(page.getByText("No sessions yet")).toBeVisible();
 
   // Another page
-  const tabs = page.getByRole("navigation");
   letGo = await hold(page, "GET");
-  await tabs.getByRole("link", { name: "Courts" }).click();
-  await expect(tabs.getByRole("link", { name: "Courts" })).toHaveAttribute("aria-current", "page");
-  await expect(tabs.getByRole("link", { name: "Calendar" })).not.toHaveAttribute("aria-current");
+  await goTo(page, "Courts");
+  await isOpen(page, "Courts");
   await expect(page.getByRole("heading", { name: "Courts" })).toBeVisible();
   await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
   await letGo("go");
@@ -865,13 +995,13 @@ test("each click shows something before the server answers", async ({ page }) =>
 
 test("past sessions and long lists fit the screen", async ({ page }) => {
   await sampleUser(page, "Olive");
-  await page.getByRole("link", { name: "Past" }).click();
-  await expect(page.getByRole("link", { name: "Past" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("link", { name: "Upcoming" })).not.toHaveAttribute("aria-current");
+  await goTo(page, "Past sessions");
+  await expect(page.getByRole("heading", { name: "Past sessions" })).toBeVisible();
+  await isOpen(page, "Past sessions");
   await expect(main(page).getByRole("listitem")).toHaveCount(1);
   await expect(main(page).getByRole("listitem")).toContainText("Made-up Tennis Club");
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();
+  await signOut(page);
+  await expect(page.getByRole("link", { name: "Set up a game" })).toBeVisible();
 
   await sampleUser(page, "Large");
   await expect(main(page).getByRole("listitem")).toHaveCount(50);

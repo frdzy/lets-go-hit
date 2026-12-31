@@ -6,16 +6,11 @@ import { toFieldValue } from "./time.tsx";
  * One look for each meaning:
  * - filled with black (white in dark mode) or with a border: it does something
  * - underlined: it opens another page, or what the person can do about a player
- * - tinted green: the page or list that is open now, the choice that is on, or today
+ * - tinted green: the page that is open now, the choice that is on, or today
  */
 const press = "active:opacity-75 disabled:cursor-default disabled:opacity-60";
 export const button = `inline-block rounded-md bg-neutral-950 px-4 py-2 font-medium text-white dark:bg-neutral-50 dark:text-neutral-950 ${press}`;
 export const plainButton = `inline-block rounded-md border border-current/25 px-4 py-2 font-medium ${press}`;
-/**
- * Stays in place while the rest scrolls under it. Needs a `top`. Not on a low screen, such as a phone on
- * its side, where it would leave no room for the rest.
- */
-export const pinned = "z-1 bg-white tall:sticky dark:bg-neutral-950";
 export const link = "underline underline-offset-4";
 export const tab =
   "rounded-md px-3 py-2 font-medium hover:bg-current/5 active:opacity-75 aria-[current=page]:bg-green-800/15 aria-[current=page]:text-green-900 dark:aria-[current=page]:bg-green-300/20 dark:aria-[current=page]:text-green-200";
