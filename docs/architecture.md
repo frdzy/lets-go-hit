@@ -227,6 +227,36 @@ sequenceDiagram
     W->>L: sign in, check the link, save the player
 ```
 
+### Fred sends one link for several courts
+
+1. The calendar shows Fred "Invite to 3 open courts" when two or more of Fred's own sessions have a court and a free place. All are on at first, and Fred takes some off.
+2. Live app checks that all are Fred's, and saves the hash of one new secret on each of them in the live database.
+3. Someone opens the link. Live app finds all schedules with that hash. Join page shows when and where they are, and which are full, without names.
+4. The person presses "I'm in" next to one, and signs in as above. Join page sends the secret and the choice.
+5. Live app locks all schedules of the link. When the person is in one of them already, it opens that one. When the chosen one is full, Join page says so and shows the others. If not, live app saves the player.
+
+When a schedule is deleted, has begun or has its link turned off, it leaves the link. When one is left, the link is like any other.
+
+Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access, Invite page
+
+```mermaid
+sequenceDiagram
+    actor F as Fred
+    actor G as Opponent
+    participant P as Join page
+    participant W as Live app
+    participant L as Live database
+    F->>W: the courts that are on
+    W->>L: one hash on each of them
+    W-->>F: the link
+    G->>P: open the link
+    P->>W: secret
+    W-->>P: times, courts, which are full
+    G->>P: I'm in, next to one
+    P->>W: secret and choice
+    W->>L: in one already? full? save the player
+```
+
 ### Someone new joins a session of a team
 
 1. Join page sends the secret to the live app. The person is not on the team, so the live app answers with which places are taken, without names, and with the name of the team in place of Fred's.
@@ -324,4 +354,4 @@ sequenceDiagram
 
 ## Last reviewed
 
-2026-12-30, against `docs/superpowers/specs/2026-12-30-navigation-design.md`.
+2026-12-31, against `docs/superpowers/specs/2026-12-31-one-link-several-courts-design.md`.

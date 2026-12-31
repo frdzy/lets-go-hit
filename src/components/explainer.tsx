@@ -5,44 +5,58 @@ import { SmallCourt } from "./small-court.tsx";
 type Kind = {
   name: string;
   line: string;
+  /** What the person does, then what the others do. */
+  steps: [string, string];
   game: string;
   format: Format;
+  /** When the person has a court. One link offers all of them. */
+  courts: string[];
+  /** What the link says in a chat. */
+  link: string;
   /** How many play. The person who looks has the first place. */
   size: number;
   /** One chat with each person, in place of groups. */
   direct?: boolean;
   chats: string[];
-  /** Who presses the link in which chat, in this order. They fill the court. */
-  answers: { chat: number; name: string }[];
+  /** Who presses the link in which chat, and which court they take, in this order. They fill all courts. */
+  answers: { chat: number; court: number; name: string }[];
 };
 
 const kinds: Kind[] = [
   {
     name: "Pickup",
     line: "Invite all your groups with one link. First come, first served.",
+    steps: ["Invite to your court slot", "Join until the court is filled"],
     game: "Doubles",
     format: "doubles",
+    courts: ["Thu 6:30"],
+    link: "Thu 6:30",
     size: 4,
     chats: ["Park regulars", "Old teammates", "Work tennis"],
     answers: [
-      { chat: 1, name: "Olive" },
-      { chat: 0, name: "Bo" },
-      { chat: 2, name: "Ana" },
+      { chat: 1, court: 0, name: "Olive" },
+      { chat: 0, court: 0, name: "Bo" },
+      { chat: 2, court: 0, name: "Ana" },
     ],
   },
   {
     name: "Flex league",
-    line: "Send your open time to everyone you still have to play. The first to say yes gets it.",
+    line: "Send all your open courts in one link. Each opponent takes the first time that works.",
+    steps: ["Invite to your open courts", "Join until they’re all filled"],
     game: "Singles",
     format: "singles",
+    courts: ["Tue 7:00", "Thu 6:30", "Sat 9:00"],
+    link: "3 open courts",
     size: 2,
     direct: true,
     chats: ["Gus", "Priya", "Sam"],
-    answers: [{ chat: 1, name: "Priya" }],
+    answers: [
+      { chat: 1, court: 1, name: "Priya" },
+      { chat: 2, court: 2, name: "Sam" },
+      { chat: 0, court: 0, name: "Gus" },
+    ],
   },
 ];
-
-const slot = "Thu 6:30";
 
 /** What the app does, as a picture that moves, for people who are signed out. */
 export function Explainer() {
@@ -85,18 +99,15 @@ export function Explainer() {
   );
 }
 
-/** What the picture shows. The court is in the app, and the links are in the chats. */
+/** What the picture shows. The courts are in the app, and the links are in the chats. */
 type Frame = {
-  court: boolean;
+  courts: boolean;
   links: boolean;
   /** The answer whose link is pressed now. */
   tapped: number | null;
   /** How many of the answers have their place. */
   seated: number;
 };
-
-/** What the person does, then what the others do. */
-const steps = ["Invite to your court slot", "Join until the court is filled"];
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -112,6 +123,12 @@ async function fly(picture: Element, part: Element, from: Element, to: Element, 
   await part.animate([at(from), at(to)], { duration: ms, easing: "ease-in-out" }).finished.catch(() => {});
 }
 
+/** Those who play on one court once this many people have pressed the link. */
+const playersOn = ({ answers }: Kind, court: number, seated: number) =>
+  ["You", ...answers.slice(0, seated).flatMap((answer) => (answer.court === court ? answer.name : []))].map(
+    (name): Player => ({ name, me: name === "You", status: "confirmed" }),
+  );
+
 /**
  * The court begins in the app. One link goes out to every chat. Then each press on the link sends a ball
  * back into the app, to the next place, until the court is filled. Without scripts, it shows only how it ends.
@@ -119,12 +136,12 @@ async function fly(picture: Element, part: Element, from: Element, to: Element, 
  * shows that a press in a chat fills a place in the app.
  */
 function Picture({ kind, onEnd, onSwipe }: { kind: Kind; onEnd: () => void; onSwipe: (by: 1 | -1) => void }) {
-  const { game, format, size, direct, chats, answers } = kind;
+  const { steps, game, format, size, direct, courts, link, chats, answers } = kind;
   const box = useRef<HTMLDivElement>(null);
   const paused = useRef(false);
   const pressedAt = useRef(0);
-  const [{ court, links, tapped, seated }, setFrame] = useState<Frame>({
-    court: true,
+  const [{ courts: hasCourts, links, tapped, seated }, setFrame] = useState<Frame>({
+    courts: true,
     links: true,
     tapped: null,
     seated: answers.length,
@@ -146,28 +163,30 @@ function Picture({ kind, onEnd, onSwipe }: { kind: Kind; onEnd: () => void; onSw
         while (paused.current && isOn()) await wait(150);
         return isOn();
       };
-      const court = picture.querySelector("svg")!;
+      const app = picture.querySelector("[data-app]")!;
+      const places = [...picture.querySelectorAll("svg")].map((court) => court.querySelectorAll("rect"));
       const ball = picture.querySelector("[data-ball]")!;
       const flying = picture.querySelectorAll("[data-flying-link]");
       const landings = picture.querySelectorAll("[data-link]");
       while (isOn()) {
-        const start: Frame = { court: false, links: false, tapped: null, seated: 0 };
+        const start: Frame = { courts: false, links: false, tapped: null, seated: 0 };
         setFrame(start);
         if (!(await rest(700))) return;
-        setFrame({ ...start, court: true });
+        setFrame({ ...start, courts: true });
         if (!(await rest(1200))) return;
         if (!isCalm) {
-          await Promise.all([...landings].map((link, each) => fly(picture, flying[each]!, court, link, 750)));
+          await Promise.all([...landings].map((link, each) => fly(picture, flying[each]!, app, link, 750)));
           if (!isOn()) return;
         }
-        const sent: Frame = { ...start, court: true, links: true };
+        const sent: Frame = { ...start, courts: true, links: true };
         setFrame(sent);
         if (!(await rest(1300))) return;
 
-        for (const [each, { chat }] of answers.entries()) {
+        for (const [each, { chat, court }] of answers.entries()) {
           setFrame({ ...sent, tapped: each, seated: each });
           if (!(await rest(300))) return;
-          await fly(picture, ball, landings[chat]!, court.querySelectorAll("rect")[each + 1]!, 600);
+          const place = places[court]![playersOn(kind, court, each).length]!;
+          await fly(picture, ball, landings[chat]!, place, 600);
           if (!isOn()) return;
           setFrame({ ...sent, seated: each + 1 });
           // Longer than from a press to its place. If not, the place seems to belong to the next press.
@@ -190,17 +209,18 @@ function Picture({ kind, onEnd, onSwipe }: { kind: Kind; onEnd: () => void; onSw
       run++;
       observer.disconnect();
     };
-  }, [answers]);
+  }, [kind, answers]);
 
   // The first step ends when someone presses the link.
   const step = tapped === null && seated === 0 ? 0 : 1;
-  const names = ["You", ...answers.slice(0, seated).map(({ name }) => name)];
-  const players = names.map((name): Player => ({ name, me: name === "You", status: "confirmed" }));
+  const on = courts.map((_, court) => playersOn(kind, court, seated));
+  const open = on.filter((players) => players.length < size).length;
+  const [only] = on;
   return (
     <div
       ref={box}
       role="img"
-      aria-label={`In Got a Court, you invite to your court slot. Its link goes to your chats: ${chats.join(", ")}. They join until the court is filled.`}
+      aria-label={`In Got a Court, you ${steps[0].toLowerCase()}. One link goes to your chats: ${chats.join(", ")}. They ${steps[1].toLowerCase()}.`}
       // A swipe opens another kind. A tap stops the picture, and the next one lets it go on.
       onPointerDown={({ clientX }) => (pressedAt.current = clientX)}
       onPointerUp={({ clientX }) => {
@@ -233,17 +253,37 @@ function Picture({ kind, onEnd, onSwipe }: { kind: Kind; onEnd: () => void; onSw
           <img src="/logo.svg" alt="" className="size-5" />
           Got a Court
         </p>
-        <div
-          className={`flex min-h-27 items-center gap-4 px-4 py-3 transition-opacity ${court ? "" : "opacity-0"}`}
-        >
-          <SmallCourt court={{ kind: "booked" }} format={format} players={players} className="w-26" />
-          <div className="min-w-0">
-            <p className="font-semibold">{slot}</p>
-            <p data-game>
-              {names.length === size ? "Ready to play!" : `${game}: ${names.length} of ${size}`}
-            </p>
-            <p>{names.join(", ")}</p>
-          </div>
+        <div data-app className={`min-h-27 px-4 py-3 transition-opacity ${hasCourts ? "" : "opacity-0"}`}>
+          {courts.length === 1 ? (
+            <div className="flex items-center gap-4">
+              <SmallCourt court={{ kind: "booked" }} format={format} players={only!} className="w-26" />
+              <div className="min-w-0">
+                <p className="font-semibold">{courts[0]}</p>
+                <p data-game>{open ? `${game}: ${only!.length} of ${size}` : "Ready to play!"}</p>
+                <p>{only!.map(({ name }) => name).join(", ")}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3 text-center">
+              <div className="grid grid-cols-3 gap-2">
+                {courts.map((time, court) => (
+                  <div key={time} className="space-y-1.5">
+                    <p className="font-semibold">{time}</p>
+                    <SmallCourt
+                      court={{ kind: "booked" }}
+                      format={format}
+                      players={on[court]!}
+                      className="mx-auto w-17"
+                    />
+                    <p>{on[court]!.length < size ? "Open" : on[court]!.map(({ name }) => name).join(", ")}</p>
+                  </div>
+                ))}
+              </div>
+              <p data-game className="font-semibold">
+                {open ? `${open} of ${courts.length} open` : "Ready to play!"}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -274,7 +314,7 @@ function Picture({ kind, onEnd, onSwipe }: { kind: Kind; onEnd: () => void; onSw
                   : "bg-green-800/15 text-green-900 dark:bg-green-300/20 dark:text-green-200"
               }`}
             >
-              {slot}
+              {link}
             </span>
           </div>
         ))}

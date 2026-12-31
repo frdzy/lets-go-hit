@@ -737,12 +737,16 @@ test("a visitor sees how it works, for the kind of game that they choose", async
   const league = page.getByRole("button", { name: "Flex league" });
   await league.click();
   await expect(league).toHaveAttribute("aria-pressed", "true");
-  await expect(main(page)).toContainText("Send your open time to everyone you still have to play.");
-  await expect(picture(page)).toContainText("Singles: 1 of 2");
-  await expect(picture(page)).toContainText("Ready to play!", { timeout: 10_000 });
+  await expect(main(page)).toContainText("Send all your open courts in one link.");
+  await expect(picture(page)).toContainText("Invite to your open courts");
+  await expect(picture(page)).toContainText("3 of 3 open");
+  await expect(picture(page)).toContainText("Join until they’re all filled");
+  // One court for each opponent
+  await expect(picture(page)).toContainText("Ready to play!", { timeout: 15_000 });
+  await expect(picture(page)).toContainText(/You, Gus.*You, Priya.*You, Sam/);
   await fits(page);
   // The choice stays.
-  await expect(picture(page)).toContainText("Singles: 1 of 2");
+  await expect(picture(page)).toContainText("3 of 3 open");
   await expect(league).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -836,6 +840,79 @@ test("a group joins with one link: someone new, then someone with an account", a
   await page.getByRole("button", { name: "Keep it" }).click();
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+});
+
+test("one link offers several courts, and each player takes one", async ({ page, browser }) => {
+  const code = async (person: Page, email: string) => {
+    await person.getByLabel("Email").fill(email);
+    await person.getByRole("button", { name: "Email me a code" }).click();
+    await person.getByLabel("Code").fill(await readCode(email));
+  };
+  // Someone new, because other tests add courts for the sample users at the same time.
+  await page.goto("/");
+  await page.getByRole("link", { name: "Set up a game" }).click();
+  await code(page, `${unique("olga")}@example.com`);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Name").fill("Olga");
+  await page.getByRole("button", { name: "Save" }).click();
+  for (const day of ["05", "07", "09"]) {
+    await expect(page.getByRole("heading", { name: "New session" })).toBeVisible();
+    await page.getByLabel("Begin").fill(`2041-01-${day}T18:30`);
+    await page.getByLabel("Game").selectOption("Singles");
+    await page.getByRole("button", { name: "Walk-on" }).click();
+    await page.getByLabel("Which court").selectOption("Golden Gate Park");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(bar(page).getByRole("button", { name: "Invite" })).toBeVisible();
+    await page.goto(day === "09" ? "/" : "/schedules/new");
+  }
+
+  // All are on at first
+  await page.getByRole("button", { name: "Invite to 3 open courts" }).click();
+  const boxes = page.getByRole("region", { name: "Invite to open courts" }).getByRole("checkbox");
+  await expect(boxes).toHaveCount(3);
+  for (const box of await boxes.all()) await expect(box).toBeChecked();
+  await boxes.last().uncheck();
+  await page.getByRole("button", { name: "Share one link" }).click();
+  await expect(page.getByLabel("Link")).toHaveValue(/\/join#[\w-]{22}$/);
+  const link = await page.getByLabel("Link").inputValue();
+  await fits(page);
+
+  const courts = (person: Page) => main(person).getByRole("listitem");
+  const nia = await anotherPerson(browser);
+  await nia.goto(link);
+  await expect(nia.getByRole("heading", { name: "Olga has 2 open courts" })).toBeVisible();
+  await expect(courts(nia)).toHaveCount(2);
+  await fits(nia);
+  await courts(nia).first().getByRole("button", { name: "I’m in" }).click();
+  await expect(courts(nia)).toHaveCount(1);
+  await nia.getByLabel("Name").fill("Nia");
+  await code(nia, `${unique("nia")}@example.com`);
+  await nia.getByRole("button", { name: "I’m in" }).click();
+  await expect(nia.getByText("You’re in")).toBeVisible();
+  // One each, so the link now leads to that one.
+  await nia.goto("/healthz");
+  await nia.goto(link);
+  await expect(nia.getByText("You’re in")).toBeVisible();
+
+  const gus = await anotherPerson(browser);
+  await sampleUser(gus, "Gus");
+  await gus.goto(link);
+  await expect(gus.getByRole("heading", { name: "Olga has 1 open court" })).toBeVisible();
+  await expect(courts(gus).first()).toContainText("Full");
+  await expect(main(gus)).not.toContainText("Nia");
+  await fits(gus);
+  await gus.getByRole("button", { name: "I’m in" }).click();
+  await expect(gus.getByText("You’re in")).toBeVisible();
+
+  const late = await anotherPerson(browser);
+  await late.goto(link);
+  await expect(late.getByRole("heading", { name: "All courts are full" })).toBeVisible();
+  await expect(late.getByRole("button", { name: "I’m in" })).toBeHidden();
+
+  // Only the court that was off is still open.
+  await page.reload();
+  await expect(courts(page)).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /^Invite to/ })).toBeHidden();
 });
 
 test("a guest of a team sees no names until someone shows them", async ({ page, browser }) => {

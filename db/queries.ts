@@ -17,7 +17,7 @@ import {
 } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias } from "drizzle-orm/pg-core";
-import { arrange, type Answer, type Format, type Status } from "../lib/places.ts";
+import { arrange, hasRoom, type Answer, type Format, type Status } from "../lib/places.ts";
 import { maybeSamePerson } from "../lib/plain-name.ts";
 import { hashSecret, newSecret } from "../lib/secret.ts";
 import {
@@ -43,7 +43,8 @@ import {
  * - An invitation: whoever has the link sees its schedule, without ids, and answers for that player.
  *   Only the creator of the schedule sees the email address.
  * - A group link: whoever has it sees its schedule, without ids, and joins with an account. Only the
- *   creator makes it, turns it off and sees that there is one.
+ *   creator makes it, turns it off and sees that there is one. A link for several schedules shows which
+ *   ones are full, but no player's name, and gives each person one of them.
  * - A team: its members see it, and make schedules for it. Only its captain changes it, and sees all
  *   its schedules.
  * - A schedule of a team: someone who is not on the team sees no names, also after joining with the
@@ -759,6 +760,41 @@ export const makeGroupLink = (
     return { secret };
   });
 
+/**
+ * One link for several schedules: each keeps the same hash, so each can still be turned off, moved or
+ * deleted alone. Null when one of them is not this person's, or belongs to a team, whose sessions hide
+ * names in their own way.
+ */
+export const makeLinkForSeveral = (
+  db: Db,
+  userId: string,
+  scheduleIds: string[],
+  timeZone: string,
+): Promise<{ refused: "over" | "links" } | { secret: string } | null> =>
+  db.transaction(async (tx) => {
+    const ids = [...new Set(scheduleIds)];
+    const rows = await tx
+      .select()
+      .from(schedules)
+      .where(and(inArray(schedules.id, ids), eq(schedules.createdByUserId, userId), isNull(schedules.teamId)))
+      .orderBy(schedules.id)
+      .for("update");
+    if (rows.length === 0 || rows.length < ids.length) return null;
+    const now = new Date();
+    if (rows.some(({ beginTimestamp }) => beginTimestamp <= now)) return { refused: "over" };
+    if (rows.some(({ groupLinkHashes }) => groupLinkHashes.length >= groupLinkLimits.links))
+      return { refused: "links" };
+    const secret = newSecret();
+    await tx
+      .update(schedules)
+      .set({
+        groupLinkHashes: sql`array_append(${schedules.groupLinkHashes}, ${hashSecret(secret)}::text)`,
+        groupLinkTimeZone: timeZone,
+      })
+      .where(inArray(schedules.id, ids));
+    return { secret };
+  });
+
 /** All links of the schedule. Those who joined stay. */
 export const turnOffGroupLink = async (db: Db, userId: string, scheduleId: string) =>
   changed(
@@ -777,8 +813,13 @@ const onSchedule = (scheduleId: string, userId: string) =>
 
 /** What someone with the link sees, also without an account: only those who said yes. */
 export async function findGroupLink(db: Db, userId: string | null, secret: string, now = new Date()) {
-  const [schedule] = await db.select().from(schedules).where(withGroupLink(secret, now));
+  const [schedule, ...others] = await db
+    .select()
+    .from(schedules)
+    .where(withGroupLink(secret, now))
+    .orderBy(asc(schedules.beginTimestamp), schedules.id);
   if (!schedule) return null;
+  if (others.length > 0) return findSeveral(db, userId, [schedule, ...others]);
   if (userId && (await db.$count(confirmations, onSchedule(schedule.id, userId))))
     return { kind: "player" as const, scheduleId: schedule.id };
   const isNew = !(userId && schedule.teamId && (await isOnTeam(db, userId, schedule.teamId)));
@@ -790,10 +831,64 @@ export async function findGroupLink(db: Db, userId: string | null, secret: strin
   return { kind: "open" as const, ...details, players };
 }
 
+/** The schedule of these that this person is in, if any. Someone who said no can take another one. */
+async function takenBy(db: Db, userId: string, scheduleIds: string[]) {
+  const [taken] = await db
+    .select({ scheduleId: confirmations.scheduleId })
+    .from(confirmations)
+    .where(
+      and(
+        inArray(confirmations.scheduleId, scheduleIds),
+        eq(confirmations.playerId, userId),
+        eq(confirmations.status, "confirmed"),
+      ),
+    )
+    .limit(1);
+  return taken?.scheduleId;
+}
+
+/** What a link for several schedules shows: when and where, and which are full. Never who plays. */
+async function findSeveral(db: Db, userId: string | null, rows: (typeof schedules.$inferSelect)[]) {
+  const taken =
+    userId &&
+    (await takenBy(
+      db,
+      userId,
+      rows.map(({ id }) => id),
+    ));
+  if (taken) return { kind: "player" as const, scheduleId: taken };
+  const allowed = rows.filter(({ groupLinkRemoved }) => !userId || !groupLinkRemoved.includes(userId));
+  // One after the other, because a transaction has one connection.
+  const sessions = [];
+  let createdBy = "";
+  for (const { id } of allowed.length > 0 ? allowed : rows) {
+    const details = await detailsFor(db, { id: null, scheduleId: id, isNew: true });
+    if (!details) continue;
+    createdBy = details.createdBy;
+    const { beginTimestamp, endTimestamp, court, format } = details;
+    const players = details.players
+      .filter(({ status }) => status === "confirmed")
+      .map((player) => ({ ...player, name: hiddenName }));
+    sessions.push({
+      id,
+      beginTimestamp,
+      endTimestamp,
+      court,
+      format,
+      players,
+      isOpen: hasRoom(format, players),
+    });
+  }
+  if (allowed.length === 0) return { kind: "removed" as const, createdBy };
+  return { kind: "several" as const, createdBy, sessions };
+}
+
 export type Joined =
   /** `firstToWait` when this person now waits for a yes, and nobody did before. */
   | { scheduleId: string; firstToWait?: true }
   | { refused: "gone" | "removed" | "crowded" }
+  /** Someone else got the last place of the schedule that this person chose from several. */
+  | { refused: "full" }
   /** The creator typed this name for someone. Only the person who joins knows if it is them. */
   | { sameName: string; createdBy: string };
 
@@ -805,11 +900,37 @@ export const joinWithGroupLink = (
   /** The answer when a player has the same name. */
   is?: "same" | "other",
   now = new Date(),
+  /** The schedule that the person chose, when the link is for several. */
+  chosen?: string,
 ): Promise<Joined> =>
   db.transaction(async (tx) => {
-    const [schedule] = await tx.select().from(schedules).where(withGroupLink(secret, now)).for("update");
+    // All of them, in one order, so that one person cannot take two at the same time.
+    const rows = await tx
+      .select()
+      .from(schedules)
+      .where(withGroupLink(secret, now))
+      .orderBy(schedules.id)
+      .for("update");
+    const schedule = chosen ? rows.find(({ id }) => id === chosen) : rows.length === 1 ? rows[0] : undefined;
     if (!schedule) return { refused: "gone" };
     const scheduleId = schedule.id;
+    if (chosen) {
+      const taken = await takenBy(
+        tx,
+        userId,
+        rows.map(({ id }) => id),
+      );
+      if (taken) return { scheduleId: taken };
+      const players = await tx
+        .select({ status: confirmations.status })
+        .from(confirmations)
+        .where(eq(confirmations.scheduleId, scheduleId));
+      const isOpen = hasRoom(
+        schedule.format,
+        players.map(({ status }) => ({ status: statusOf(status) })),
+      );
+      if (!isOpen) return { refused: "full" };
+    }
     if (await answerSchedule(tx, userId, scheduleId, "confirmed")) return { scheduleId };
     if (schedule.groupLinkRemoved.includes(userId)) return { refused: "removed" };
 

@@ -12,6 +12,11 @@ const problems = {
   links: "There are too many links. Turn them off under Edit / Cancel, then make a new one.",
 };
 
+const severalProblems = {
+  over: "One of these sessions has begun. Load the page again.",
+  links: "One of these sessions has too many links. Turn them off under Edit / Cancel, then try again.",
+};
+
 export const makeGroupLink = createServerFn({ method: "POST" })
   .validator(z.object({ scheduleId: id, timeZone }))
   .handler(async ({ data: { scheduleId, timeZone } }): Promise<Refused | { link: string }> => {
@@ -22,6 +27,20 @@ export const makeGroupLink = createServerFn({ method: "POST" })
       return { problem: problems[made.refused] };
     }
     log.info("group_link.made", { scheduleId });
+    return { link: groupLink(made.secret) };
+  });
+
+/** One link for several sessions. Whoever opens it takes one of them. */
+export const makeLinkForSeveral = createServerFn({ method: "POST" })
+  .validator(z.object({ scheduleIds: z.array(id).min(1).max(100), timeZone }))
+  .handler(async ({ data: { scheduleIds, timeZone } }): Promise<Refused | { link: string }> => {
+    const user = await requireUser();
+    const made = found(await withDb((db) => queries.makeLinkForSeveral(db, user.id, scheduleIds, timeZone)));
+    if ("refused" in made) {
+      log.info("group_link.refused", { sessions: scheduleIds.length, reason: made.refused });
+      return { problem: severalProblems[made.refused] };
+    }
+    log.info("group_link.made", { sessions: scheduleIds.length });
     return { link: groupLink(made.secret) };
   });
 
@@ -46,7 +65,15 @@ export const readGroupLink = createServerFn({ method: "POST" })
 
 /** `name` is only for an account that has none yet. */
 export const joinGroup = createServerFn({ method: "POST" })
-  .validator(z.object({ secret, name: text.optional(), is: z.enum(["same", "other"]).optional() }))
+  .validator(
+    z.object({
+      secret,
+      /** The session that the person chose, when the link is for several. */
+      chosen: id.optional(),
+      name: text.optional(),
+      is: z.enum(["same", "other"]).optional(),
+    }),
+  )
   .handler(async ({ data }): Promise<queries.Joined | Refused> => {
     const user = await requireUser();
     if (!user.name) {
@@ -56,7 +83,14 @@ export const joinGroup = createServerFn({ method: "POST" })
     }
     return withDb(async (db) => {
       if (!user.name && data.name) await queries.renameUser(db, user.id, data.name);
-      const joined = await queries.joinWithGroupLink(db, user.id, data.secret, data.is);
+      const joined = await queries.joinWithGroupLink(
+        db,
+        user.id,
+        data.secret,
+        data.is,
+        undefined,
+        data.chosen,
+      );
       if ("scheduleId" in joined) {
         const { scheduleId, firstToWait } = joined;
         log.info("player.joined", { scheduleId, tookOverName: data.is === "same" });
