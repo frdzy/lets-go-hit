@@ -48,4 +48,4 @@ The court is the mark that a session with a booking and three of four players al
 
 ## 2026-12-30: The app moves to gotacourt.com, and the old address stops
 
-There are no real users yet, so nothing sends the old address on to the new one. The cost: a link in an old invite no longer opens. Emails keep the old domain as their sender until Resend has verified the new one, because sign-in needs them.
+There are no real users yet, so nothing sends the old address on to the new one. The cost: a link in an old invite no longer opens. Emails moved to the new domain too, once Resend had verified it, because sign-in needs them.

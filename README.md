@@ -37,9 +37,9 @@ To set or change a secret, deploy from your own machine and add `--secrets-file 
 | --- | --- |
 | `DATABASE_URL` | The pooled address from Neon. Its host has `-pooler` in it. |
 | `SESSION_SECRET` | At least 32 random characters |
-| `RESEND_API_KEY` | A key that can send from `invites.letsgoplaytennis.app` |
+| `RESEND_API_KEY` | A key that can send from `invites.gotacourt.com` |
 
-Emails still come from the app's first domain, `letsgoplaytennis.app`, so keep it. Resend must show the sender's domain as verified, or nobody gets a sign-in code. In Cloudflare's DNS, keep its `invites` records as "DNS only", or email stops. For another sender, change the default of `EMAIL_FROM` in `cloudflare.config.ts`.
+Resend must show the sender's domain as verified, or nobody gets a sign-in code. In Cloudflare's DNS, keep the `invites` records as "DNS only", or email stops. For another sender, change the default of `EMAIL_FROM` in `cloudflare.config.ts`. A key at Resend can be limited to one domain, so check the live key and the one for previews (`PREVIEW_RESEND_API_KEY`) too.
 
 ## Previews
 
