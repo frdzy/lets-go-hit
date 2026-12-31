@@ -24,9 +24,7 @@ export default defineConfig({
       DEV_SIGN_IN: bindings.text(process.env.DEV_SIGN_IN ?? "false"),
       RESEND_API_KEY: bindings.secret(),
       RESEND_URL: bindings.text(process.env.RESEND_URL ?? "https://api.resend.com/emails"),
-      EMAIL_FROM: bindings.text(
-        process.env.EMAIL_FROM ?? "Got a Court <noreply@invites.letsgoplaytennis.app>",
-      ),
+      EMAIL_FROM: bindings.text(process.env.EMAIL_FROM ?? "Got a Court <noreply@invites.gotacourt.com>"),
     },
   }),
 });
