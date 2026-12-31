@@ -31,11 +31,12 @@ export const signOut = createServerFn({ method: "POST" })
   });
 
 export const saveName = createServerFn({ method: "POST" })
-  .validator(form(z.object({ name: text })))
+  .validator(form(z.object({ name: text, next: z.literal("new").optional() })))
   .handler(async ({ data }) => {
     const user = await requireUser();
     const refused = nameProblem(data.name);
     if (refused) return refused;
     await withDb((db) => queries.renameUser(db, user.id, data.name));
+    if (data.next) throw redirect({ to: "/schedules/new", statusCode: 303 });
     throw redirect({ to: "/", statusCode: 303 });
   });

@@ -15,7 +15,7 @@ function Team() {
     <>
       <Heading title={name}>
         <Link to="/schedules/new" search={{ team: teamId }} className={button}>
-          New session
+          New team session
         </Link>
       </Heading>
       {waiting.length > 0 && (

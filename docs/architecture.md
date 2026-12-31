@@ -276,6 +276,32 @@ sequenceDiagram
     W->>L: save the answer
 ```
 
+### A visitor sets up a first game
+
+1. The visitor opens the start page. Live app sends it without a look at the live database. The picture on it runs only in the browser.
+2. The visitor presses "Set up a game" and types an email address. Live app asks Resend to send a code.
+3. The visitor types the code. Live app signs them in, and makes the account in the live database if it is new.
+4. Live app opens the form for a new session. For an account without a name, it asks for the name first, then opens the form.
+
+Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access, Invite page, Join page
+
+```mermaid
+sequenceDiagram
+    actor V as Visitor
+    participant W as Live app
+    participant R as Resend
+    participant L as Live database
+    V->>W: open the start page
+    V->>W: Set up a game, address
+    W->>R: send the code
+    V->>W: code
+    W->>L: sign in, or make the account
+    W-->>V: name, only for a new account
+    V->>W: name
+    W->>L: save it
+    W-->>V: the form for a new session
+```
+
 ### Fred books a court for a session that needs one
 
 1. The calendar shows the session with a dotted outline. Fred presses "Add court" there, or "Add a court" on the page of the session, then gives the court and from when until when.
@@ -298,4 +324,4 @@ sequenceDiagram
 
 ## Last reviewed
 
-2026-12-28, against `docs/superpowers/specs/2026-12-28-session-page-design.md`.
+2026-12-30, against `docs/superpowers/specs/2026-12-30-navigation-design.md`.
