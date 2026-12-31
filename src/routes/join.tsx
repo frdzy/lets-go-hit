@@ -1,12 +1,21 @@
 import { createFileRoute, useHydrated, useLocation } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
-import { answersFor } from "../../lib/places.ts";
+import { answersFor, isFullFor } from "../../lib/places.ts";
 import { CourtLine } from "../components/court-line.tsx";
 import { Who } from "../components/players.tsx";
 import { SignIn } from "../components/sign-in.tsx";
 import { SmallCourt } from "../components/small-court.tsx";
 import { Time } from "../components/time.tsx";
-import { Busy, Heading, Loading, nameOr, plainButton, SubmitButton, TextField } from "../components/ui.tsx";
+import {
+  Busy,
+  button,
+  Heading,
+  Loading,
+  nameOr,
+  plainButton,
+  SubmitButton,
+  TextField,
+} from "../components/ui.tsx";
 import { joinGroup, readGroupLink } from "../server/group-link.functions.ts";
 import { Route as Root } from "./__root.tsx";
 
@@ -95,6 +104,7 @@ function Session({ secret, session }: { secret: string; session: Open }) {
   const { format, court, beginTimestamp, endTimestamp, createdBy } = session;
   const players = [...session.players, { name: "", me: true, status: "invited" as const }];
   const label = answersFor(format, players)[0]!.label;
+  const isFull = isFullFor(format, players);
 
   /** The person is signed in by now. */
   async function join(name?: string, is?: "same" | "other") {
@@ -128,7 +138,13 @@ function Session({ secret, session }: { secret: string; session: Open }) {
   if (step.kind === "removed") return <Removed createdBy={createdBy} />;
   return (
     <>
-      <Heading title={`${nameOr(createdBy)} is looking for players`} />
+      <Heading
+        title={
+          isFull
+            ? `This ${court.kind === "needed" ? "session" : "court"} is full`
+            : `${nameOr(createdBy)} is looking for players`
+        }
+      />
       <div className="mb-6 flex items-center gap-4">
         <SmallCourt court={court} format={format} players={players} className="w-16" />
         <div className="min-w-0">
@@ -151,7 +167,7 @@ function Session({ secret, session }: { secret: string; session: Open }) {
       {step.kind === "crowded" && <p role="status">The list is full</p>}
       {step.kind === "ask" && (
         <Busy value={busy !== null}>
-          <SubmitButton type="button" onClick={start}>
+          <SubmitButton type="button" className={isFull ? plainButton : button} onClick={start}>
             {label}
           </SubmitButton>
         </Busy>

@@ -57,3 +57,11 @@ The court is the mark that a session with a booking and three of four players al
 ## 2026-12-30: The app moves to gotacourt.com, and the old address stops
 
 There are no real users yet, so nothing sends the old address on to the new one. The cost: a link in an old invite no longer opens. Emails moved to the new domain too, once Resend had verified it, because sign-in needs them.
+
+## 2026-12-31: The start page shows what happens in the app and what happens in the chats
+
+People saw a court and chats, but not that the app sends nothing by itself: the organizer takes the link to the chats, and the players come back with it. So the picture has a place for each. It does not show the waitlist, because that makes a game among friends look formal. It ends when the court is filled. The waitlist still works as before. See [the design](superpowers/specs/2026-12-31-in-and-out-design.md).
+
+## 2026-12-31: What ends a session or its link is under "Edit / Cancel"
+
+"Turn off the link" next to "Share the link" looked like something the organizer has to do once a court is full. Nobody has to. The cost: it is one page further away for someone who does want it.
