@@ -1,6 +1,6 @@
 # Invites for a team
 
-Status: approved on 2026-12-28. WhatsApp is the second part, on a branch on top of this one.
+Status: approved on 2026-12-28. The second part is [answers on WhatsApp](2026-12-28-team-whatsapp-design.md).
 
 ## Why
 

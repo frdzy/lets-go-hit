@@ -4,8 +4,10 @@ import { withDb } from "../../db/client.ts";
 import * as queries from "../../db/queries.ts";
 import { currentUser, requireUser } from "../../lib/auth.ts";
 import { log } from "../../lib/log.ts";
+import { chatLink } from "../../lib/whatsapp.ts";
 import { form, found, id, nameProblem, text, timeZone, type Refused } from "./form.ts";
 import { groupLink, tellWaiting } from "./moved-up.server.ts";
+import { whatsappSettings } from "./whatsapp.server.ts";
 
 const problems = {
   over: "This session has begun, so the link would not work.",
@@ -14,16 +16,19 @@ const problems = {
 
 export const makeGroupLink = createServerFn({ method: "POST" })
   .validator(z.object({ scheduleId: id, timeZone }))
-  .handler(async ({ data: { scheduleId, timeZone } }): Promise<Refused | { link: string }> => {
-    const user = await requireUser();
-    const made = found(await withDb((db) => queries.makeGroupLink(db, user.id, scheduleId, timeZone)));
-    if ("refused" in made) {
-      log.info("group_link.refused", { scheduleId, reason: made.refused });
-      return { problem: problems[made.refused] };
-    }
-    log.info("group_link.made", { scheduleId });
-    return { link: groupLink(made.secret) };
-  });
+  .handler(
+    async ({ data: { scheduleId, timeZone } }): Promise<Refused | { link: string; chat: string | null }> => {
+      const user = await requireUser();
+      const made = found(await withDb((db) => queries.makeGroupLink(db, user.id, scheduleId, timeZone)));
+      if ("refused" in made) {
+        log.info("group_link.refused", { scheduleId, reason: made.refused });
+        return { problem: problems[made.refused] };
+      }
+      log.info("group_link.made", { scheduleId });
+      const whatsapp = made.forTeam ? whatsappSettings() : null;
+      return { link: groupLink(made.secret), chat: whatsapp && chatLink(whatsapp, made.secret) };
+    },
+  );
 
 export const turnOffGroupLink = createServerFn({ method: "POST" })
   .validator(form(z.object({ scheduleId: id })))
@@ -60,7 +65,7 @@ export const joinGroup = createServerFn({ method: "POST" })
       if ("scheduleId" in joined) {
         const { scheduleId, firstToWait } = joined;
         log.info("player.joined", { scheduleId, tookOverName: data.is === "same" });
-        if (firstToWait) await tellWaiting(db, scheduleId, user.id);
+        if (firstToWait) await tellWaiting(db, scheduleId, firstToWait);
         return { scheduleId };
       }
       log.info("player.not_joined", { reason: "refused" in joined ? joined.refused : "same_name" });

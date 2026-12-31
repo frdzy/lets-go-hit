@@ -18,24 +18,25 @@ const withoutYear = new Intl.DateTimeFormat(undefined, {
  * The link that lets a group join. The server keeps only its hash, so this page has a link only
  * from when it was made until the page closes. After that, sharing makes one more.
  */
+type Links = { link: string; chat: string | null };
 export function useGroupLink(scheduleId: string, isOn: boolean) {
   const router = useRouter();
   const { tell } = useChanges();
-  const [link, setLink] = useState<string | null>(null);
+  const [links, setLinks] = useState<Links | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function make() {
     if (busy) return null;
     tell(null);
     setBusy(true);
-    let made: string | null = null;
+    let made: Links | null = null;
     try {
       const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
       const answer = await makeGroupLink({ data: { scheduleId, timeZone } });
       if ("problem" in answer) tell(answer.problem);
       else {
-        made = answer.link;
-        setLink(made);
+        made = answer;
+        setLinks(made);
         await router.invalidate();
       }
     } catch {
@@ -44,7 +45,7 @@ export function useGroupLink(scheduleId: string, isOn: boolean) {
     setBusy(false);
     return made;
   }
-  return { scheduleId, isOn: isOn || link !== null, link, busy, make, forget: () => setLink(null) };
+  return { scheduleId, isOn: isOn || links !== null, links, busy, make, forget: () => setLinks(null) };
 }
 
 type Group = ReturnType<typeof useGroupLink>;
@@ -64,9 +65,9 @@ export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Da
 
   async function share() {
     setCopied(false);
-    const link = group.link ?? (await group.make());
-    if (!link) return;
-    const text = shareText(withoutYear.format(begin), shared, link);
+    const links = group.links ?? (await group.make());
+    if (!links) return;
+    const text = shareText(withoutYear.format(begin), shared, links.link, links.chat);
     try {
       if (isPhone()) await navigator.share({ text });
       else {
@@ -81,16 +82,10 @@ export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Da
 
   return (
     <div>
-      {group.link && (
-        <div className="mb-3">
-          <TextField
-            key={group.link}
-            label="Link"
-            name="link"
-            defaultValue={group.link}
-            readOnly
-            onFocus={(event) => event.currentTarget.select()}
-          />
+      {group.links && (
+        <div className="mb-3 space-y-3">
+          <LinkField label="Link" link={group.links.link} />
+          {group.links.chat && <LinkField label="WhatsApp link" link={group.links.chat} />}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -113,3 +108,14 @@ export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Da
     </div>
   );
 }
+
+const LinkField = ({ label, link }: { label: string; link: string }) => (
+  <TextField
+    key={link}
+    label={label}
+    name="link"
+    defaultValue={link}
+    readOnly
+    onFocus={(event) => event.currentTarget.select()}
+  />
+);

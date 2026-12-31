@@ -3,6 +3,7 @@ import * as queries from "../../db/queries.ts";
 import { emailSettings } from "../../lib/auth.ts";
 import { movedUpEmail, sendEmail, waitsEmail } from "../../lib/email.ts";
 import { log } from "../../lib/log.ts";
+import { tellOnWhatsApp } from "./whatsapp.server.ts";
 
 const origin = () => new URL(getRequest().url).origin;
 
@@ -23,6 +24,7 @@ export async function tellingMovedUp<T>(
   const { result, movedUp } = await queries.notingMoves(db, scheduleId, change);
   for (const id of movedUp) {
     try {
+      if (await tellOnWhatsApp(db, id, "movedUp")) continue;
       const player = await queries.inviteMovedUp(db, id);
       const details = player && (await queries.detailsFor(db, player));
       if (!details) {
@@ -42,12 +44,12 @@ export async function tellingMovedUp<T>(
   return result;
 }
 
-/** Tells the maker of a session that this person waits for a yes. The page of the session shows it too. */
-export async function tellWaiting(db: queries.Db, scheduleId: string, userId: string) {
+/** Tells the maker of a session that this player waits for a yes. The page of the session shows it too. */
+export async function tellWaiting(db: queries.Db, scheduleId: string, id: string) {
   try {
-    const waiting = await queries.noteWaiting(db, scheduleId, userId);
+    const waiting = await queries.noteWaiting(db, id);
     if (!waiting) return log.info("waits.no_email", { scheduleId });
-    const { email, timeZone, ...person } = waiting;
+    const { email, timeZone, scheduleId: _, ...person } = waiting;
     await sendEmail(emailSettings(), {
       to: email,
       ...waitsEmail(person, timeZone, sessionLink(scheduleId)),

@@ -15,6 +15,7 @@
     "setup:app": "pnpm types && node scripts/db.ts sync",
     "predev": "node scripts/db.ts sync",
     "dev": "vite dev",
+    "dev:whatsapp": "node scripts/whatsapp-door.ts",
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "DEV_SIGN_IN=false cf deploy",

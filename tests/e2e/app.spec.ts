@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { whatsapp } from "../../playwright.config.ts";
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 /** Both screen sizes run at once on one database, so each test makes its own people and records. */
@@ -753,8 +755,9 @@ test("only the ball moves for a visitor who wants less motion", async ({ page })
 /** Empty makes a link for a group on the open session. */
 async function groupLink(page: Page) {
   await invite(page, "Share a link with a group");
-  await expect(page.getByLabel("Link")).toHaveValue(/\/join#[\w-]{22}$/);
-  return page.getByLabel("Link").inputValue();
+  const link = page.getByLabel("Link", { exact: true });
+  await expect(link).toHaveValue(/\/join#[\w-]{22}$/);
+  return link.inputValue();
 }
 
 test("a group joins with one link: someone new, then someone with an account", async ({ page, browser }) => {
@@ -910,6 +913,116 @@ test("a guest of a team sees no names until someone shows them", async ({ page, 
   await gus.goto("/");
   await gus.goto(next);
   await expect(gus.getByRole("heading", { name: "You can’t join with this link" })).toBeVisible();
+});
+
+/** Someone's phone: sends a message as Meta passes it on, and gives what the app wrote back. */
+function chat(page: Page, name: string) {
+  const phone = `1415555${String(Math.floor(Math.random() * 10_000)).padStart(4, "0")}`;
+  type Message = {
+    to: string;
+    text?: { body: string };
+    interactive?: { body: { text: string }; action: { buttons: { reply: { id: string; title: string } }[] } };
+  };
+  const received = async () => {
+    const all = (await (await fetch(process.env.MAILBOX_URL!)).json()) as Message[];
+    return all
+      .filter(({ to }) => to === phone)
+      .map(({ text, interactive }) => ({
+        text: text?.body ?? interactive?.body.text ?? "",
+        button: interactive?.action.buttons[0]?.reply,
+      }));
+  };
+  const send = async (content: object) => {
+    const message = { from: phone, id: unique("wamid"), timestamp: "0", ...content };
+    const value = {
+      metadata: { phone_number_id: whatsapp.numberId },
+      contacts: [{ profile: { name }, wa_id: phone }],
+      messages: [message],
+    };
+    const data = JSON.stringify({ entry: [{ changes: [{ field: "messages", value }] }] });
+    const signature = `sha256=${createHmac("sha256", whatsapp.appSecret).update(data).digest("hex")}`;
+    const headers = { "content-type": "application/json", "x-hub-signature-256": signature };
+    const answer = await page.request.post("/api/whatsapp", { data: Buffer.from(data), headers });
+    expect(answer.status()).toBe(200);
+    return (await received()).at(-1)!;
+  };
+  return {
+    phone,
+    received,
+    write: (body: string) => send({ type: "text", text: { body } }),
+    press: (button: { id: string; title: string }) =>
+      send({ type: "interactive", interactive: { type: "button_reply", button_reply: button } }),
+  };
+}
+
+test("someone answers on WhatsApp, and sees names after the yes", async ({ page }) => {
+  const team = unique("Volleys");
+  await sampleUser(page, "Empty");
+  await page.goto("/teams/new");
+  await page.getByLabel("Name").fill(team);
+  await page.getByRole("button", { name: "Save" }).click();
+
+  // The captain knows Ana's number
+  const ana = chat(page, "Ana on WhatsApp");
+  await page.getByRole("button", { name: "Add phone number" }).click();
+  await page.getByLabel("Name").fill("Ana");
+  await page.getByLabel("Phone number").fill("555-0100");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Check the number.");
+  await page.getByLabel("Phone number").fill(`(${ana.phone.slice(1, 4)}) ${ana.phone.slice(4)}`);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Ana, on WhatsApp")).toBeVisible();
+  await fits(page);
+
+  await page.getByRole("link", { name: "New team session" }).click();
+  await page.getByLabel("Begin").fill(`${2040 + Math.floor(Math.random() * 50)}-06-15T18:00`);
+  await page.getByLabel("Game").selectOption("Doubles");
+  await page.getByRole("button", { name: "Save" }).click();
+  await groupLink(page);
+  await fits(page);
+  const link = new URL(await page.getByLabel("WhatsApp link").inputValue());
+  expect(link.href).toContain(`https://wa.me/${whatsapp.number}?`);
+  const typed = link.searchParams.get("text")!;
+
+  const first = await ana.write(typed);
+  expect(first.text).toContain("You’re in.");
+  expect(first.text).toContain("Doubles: Empty, Ana, TBD, TBD");
+
+  // Nobody knows Nia yet
+  const nia = chat(page, "Nia");
+  const waits = await nia.write(typed);
+  expect(waits.text).toContain("Doubles: Player, Player, Nia, TBD");
+  expect(waits.text).toContain("Ask the captain to add you.");
+  await page.reload();
+  await expect(bar(page)).toContainText("Nia is new. On your team?");
+  await expect(bar(page)).toContainText(nia.phone.slice(-4));
+  await fits(page);
+  await press(page, "Nia");
+  await expect(bar(page).getByRole("heading", { name: "Nia, guest" })).toBeVisible();
+  await expect(bar(page)).toContainText(nia.phone.slice(-4));
+  await bar(page).getByRole("button", { name: "Show names" }).click();
+  // The number stays, because the captain can still add Nia to the team.
+  await expect(bar(page).getByRole("heading", { name: "Nia", exact: true })).toBeVisible();
+  await expect(bar(page)).toContainText(nia.phone.slice(-4));
+  await expect(bar(page).getByRole("button", { name: "Add to the team" })).toBeVisible();
+  await expect(names(page, "Playing")).toHaveText(["You", "Ana", "Nia"]);
+  await expect(async () => {
+    const { text } = (await nia.received()).at(-1)!;
+    expect(text).toContain("You can see who plays now.");
+    expect(text).toContain("Doubles: Empty, Ana, Nia, TBD");
+  }).toPass();
+
+  const out = await nia.press(waits.button!);
+  expect(out.text).toContain("OK, you’re out.");
+  expect(out.button!.title).toBe("I’m in");
+  await page.reload();
+  await expect(names(page, "Can’t make it")).toHaveText(["Nia"]);
+});
+
+test("nobody but Meta can send an answer for someone", async ({ request }) => {
+  const headers = { "content-type": "application/json", "x-hub-signature-256": "sha256=wrong" };
+  const answer = await request.post("/api/whatsapp", { data: { entry: [] }, headers });
+  expect(answer.status()).toBe(403);
 });
 
 test("someone who was added by name takes that place with the link", async ({ page, browser }) => {

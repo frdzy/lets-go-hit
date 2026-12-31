@@ -4,6 +4,18 @@ import pkg from "./package.json" with { type: "json" };
 
 loadEnv();
 
+/** A deploy fails when a secret on the list is missing, so they are on it only when there is a number. */
+const whatsapp = process.env.WHATSAPP_NUMBER
+  ? {
+      WHATSAPP_NUMBER: bindings.text(process.env.WHATSAPP_NUMBER),
+      WHATSAPP_NUMBER_ID: bindings.text(process.env.WHATSAPP_NUMBER_ID ?? ""),
+      WHATSAPP_URL: bindings.text(process.env.WHATSAPP_URL ?? "https://graph.facebook.com/v26.0"),
+      WHATSAPP_ACCESS_TOKEN: bindings.secret(),
+      WHATSAPP_APP_SECRET: bindings.secret(),
+      WHATSAPP_VERIFY_TOKEN: bindings.secret(),
+    }
+  : {};
+
 export default defineConfig({
   worker: defineWorker({
     // A Worker name can hold only letters, digits and hyphens.
@@ -25,6 +37,7 @@ export default defineConfig({
       RESEND_API_KEY: bindings.secret(),
       RESEND_URL: bindings.text(process.env.RESEND_URL ?? "https://api.resend.com/emails"),
       EMAIL_FROM: bindings.text(process.env.EMAIL_FROM ?? "Got a Court <noreply@invites.gotacourt.com>"),
+      ...whatsapp,
     },
   }),
 });

@@ -6,6 +6,7 @@ import { emailSettings, requireUser } from "../../lib/auth.ts";
 import { inviteEmail, sendEmail } from "../../lib/email.ts";
 import { log } from "../../lib/log.ts";
 import { inviteLink, tellingMovedUp } from "./moved-up.server.ts";
+import { removedOnWhatsApp, tellYes } from "./whatsapp.server.ts";
 import { email, form, found, id, nameProblem, text, timeZone, type Refused } from "./form.ts";
 
 /** `scheduleId` is the schedule, `id` one player on it. */
@@ -85,11 +86,11 @@ export const removePlayer = createServerFn({ method: "POST" })
   .validator(form(player))
   .handler(async ({ data: { scheduleId, id } }) => {
     const user = await requireUser();
-    found(
-      await withDb((db) =>
-        tellingMovedUp(db, scheduleId, (tx) => queries.removePlayer(tx, user.id, scheduleId, id)),
-      ),
-    );
+    await withDb(async (db) => {
+      const tellRemoved = await removedOnWhatsApp(db, id);
+      found(await tellingMovedUp(db, scheduleId, (tx) => queries.removePlayer(tx, user.id, scheduleId, id)));
+      await tellRemoved();
+    });
     log.info("player.removed", { scheduleId });
   });
 
@@ -98,7 +99,9 @@ export const sayYes = createServerFn({ method: "POST" })
   .validator(form(player.extend({ toTeam: z.literal("true").optional() })))
   .handler(async ({ data: { scheduleId, id, toTeam } }) => {
     const user = await requireUser();
-    found(await withDb((db) => queries.sayYes(db, user.id, scheduleId, id, !!toTeam)));
+    await withDb(async (db) =>
+      tellYes(db, found(await queries.sayYes(db, user.id, scheduleId, id, !!toTeam))),
+    );
     log.info("player.got_yes", { scheduleId, toTeam: !!toTeam });
   });
 
@@ -106,7 +109,7 @@ export const addToTeam = createServerFn({ method: "POST" })
   .validator(form(player))
   .handler(async ({ data: { scheduleId, id } }) => {
     const user = await requireUser();
-    found(await withDb((db) => queries.addToTeam(db, user.id, scheduleId, id)));
+    await withDb(async (db) => tellYes(db, found(await queries.addToTeam(db, user.id, scheduleId, id))));
     log.info("team.member_added", { scheduleId });
   });
 

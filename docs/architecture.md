@@ -16,6 +16,7 @@
 | Resend | Sending the sign-in codes and the invites | Whether a preview or the live app asks, who said yes |
 | Invite page (`/invites`) | Showing one schedule to whoever has its link, and sending their answer | Any other schedule, email addresses, whether an address has an account |
 | Join page (`/join`) | Showing one schedule to whoever has its group link, and adding the person who signs in | Any other schedule, email addresses, players who have not said yes. For a team, also every name, unless the person is on it |
+| WhatsApp (Meta) | Who writes to the app's number, and passing messages on in both directions | Who else plays, before the yes for that person. The app's accounts and email addresses |
 
 ## Use cases
 
@@ -276,6 +277,38 @@ sequenceDiagram
     W->>L: save the answer
 ```
 
+### Someone answers on WhatsApp
+
+1. Fred posts the link for WhatsApp in the group. It holds the same secret as the group link.
+2. Someone opens it. WhatsApp shows the chat with the app's number, with the answer and the secret already typed, and the person presses send.
+3. WhatsApp calls the live app. Live app checks the signature, and that it has not seen this message before.
+4. Live app finds the schedule by the hash of the secret in the live database, and saves the person in line. When their number is not on the captain's list, they wait for a yes.
+5. Live app answers through WhatsApp: the place in line, and the names only when no yes is missing.
+6. For someone new, it goes on as in "Someone new joins a session of a team". After "Show names", live app sends the names through WhatsApp. When the person wrote more than 24 hours ago, WhatsApp refuses that, so live app sends nothing.
+
+When step 4 fails, live app answers with an error, and WhatsApp calls again later.
+
+Does not touch: GitHub, Preview build, Live build, Preview script, Previews, Preview databases, Access, Invite page, Join page
+
+```mermaid
+sequenceDiagram
+    actor G as Someone in the group
+    participant A as WhatsApp (Meta)
+    participant W as Live app
+    participant L as Live database
+    actor F as Fred or the captain
+    G->>A: I'm in, with the secret
+    A->>W: who wrote, and what
+    W->>W: check the signature
+    W->>L: new message? known number? save the player
+    W->>A: your place, without names when a yes is missing
+    A-->>G: the answer
+    F->>W: Show names
+    W->>L: save it
+    W->>A: the names
+    A-->>G: the names
+```
+
 ### A visitor sets up a first game
 
 1. The visitor opens the start page. Live app sends it without a look at the live database. The picture on it runs only in the browser.
@@ -324,4 +357,4 @@ sequenceDiagram
 
 ## Last reviewed
 
-2026-12-30, against `docs/superpowers/specs/2026-12-30-navigation-design.md`.
+2026-12-31, against `docs/superpowers/specs/2026-12-30-navigation-design.md` and `docs/superpowers/specs/2026-12-28-team-whatsapp-design.md`.

@@ -89,6 +89,52 @@ export const teamMembers = pgTable(
   (table) => [uniqueIndex().on(table.teamId, table.userId), index().on(table.userId)],
 );
 
+/** Someone who answers in the chat with the app's number on WhatsApp. They need no account. */
+export const whatsappPeople = pgTable("WhatsAppPerson", {
+  id: id(),
+  /** Digits, with the country code. Empty for someone who hides it from businesses. */
+  phone: text().unique(),
+  /** Meta's own ID for this person and this business. Older messages may have none. */
+  metaUserId: text().unique(),
+  /** What the person calls themselves on WhatsApp. */
+  name: text().notNull(),
+  /** The app can write back for 24 hours after this. */
+  lastWroteAt: timestamp({ withTimezone: true }).notNull(),
+  createdAt: now(),
+});
+
+/** Who needs no yes on WhatsApp: a number that the captain typed, or someone whom the captain added. */
+export const teamPhones = pgTable(
+  "TeamPhone",
+  {
+    id: id(),
+    teamId: text()
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    /** The captain's own name for this person. */
+    name: text().notNull(),
+    phone: text(),
+    /** Only for someone who hides their number. */
+    whatsappPersonId: text().references(() => whatsappPeople.id, { onDelete: "cascade" }),
+    createdAt: now(),
+  },
+  (table) => [
+    uniqueIndex().on(table.teamId, table.phone),
+    uniqueIndex().on(table.teamId, table.whatsappPersonId),
+  ],
+);
+
+/** The messages that the app has seen, because Meta can send one twice. */
+export const whatsappMessages = pgTable(
+  "WhatsAppMessage",
+  {
+    /** Meta's own. */
+    id: text().primaryKey(),
+    createdAt: now(),
+  },
+  (table) => [index().on(table.createdAt)],
+);
+
 export const schedules = pgTable(
   "Schedule",
   {
@@ -106,7 +152,7 @@ export const schedules = pgTable(
     groupLinkHashes: text().array().notNull().default([]),
     /** Of the person who made the link, for the times in emails to those who joined. */
     groupLinkTimeZone: text(),
-    /** The accounts that the creator removed. They cannot join again with a link. */
+    /** The accounts and the people on WhatsApp who were removed. They cannot join again with a link. */
     groupLinkRemoved: text().array().notNull().default([]),
     /** With a team, someone who is not on it sees no names until the creator or the captain says yes. */
     teamId: text().references(() => teams.id),
@@ -120,13 +166,14 @@ export const schedules = pgTable(
   ],
 );
 
-/** A player on a schedule: an account, or a guest who has only a name. */
+/** A player on a schedule: an account, someone on WhatsApp, or a guest who has only a name. */
 export const confirmations = pgTable(
   "Confirmation",
   {
     id: id(),
     playerId: userId(),
-    /** What the person who added this player typed. */
+    whatsappPersonId: text().references(() => whatsappPeople.id),
+    /** What the person who added this player typed. On WhatsApp, the captain's name for them or their own. */
     guestName: text(),
     /** "confirmed" or "declined". Anything else means invited. */
     status: text(),
@@ -141,7 +188,11 @@ export const confirmations = pgTable(
       .notNull()
       .references(() => schedules.id, { onDelete: "cascade" }),
   },
-  (table) => [index().on(table.playerId), index().on(table.scheduleId)],
+  (table) => [
+    index().on(table.playerId),
+    index().on(table.scheduleId),
+    uniqueIndex().on(table.scheduleId, table.whatsappPersonId),
+  ],
 );
 
 /** The links that a player got by email. */

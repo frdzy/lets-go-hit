@@ -99,6 +99,7 @@ People see "session" on every page. The code, the tables and the addresses say "
 - People sign in with a code by email. Better Auth makes and checks the code and the session, see `lib/create-auth.ts`.
 - An address without a common ending gets a warning in the page first, see `lib/email-ending.ts`. For any address the page then says the same, also when it is mistyped, because a new address makes a new account.
 - Only two of its calls answer to the browser. Add a path to `isOpenPath` before you use another one.
+- People on WhatsApp have no account. Meta says who writes, so `src/server/whatsapp-webhook.server.ts` must check its signature before it reads anything.
 - Resend sends the email. Without `RESEND_API_KEY`, `pnpm dev` prints the code. The browser tests use `tests/e2e/mailbox.ts`.
 
 <!-- microkitch:begin -->
