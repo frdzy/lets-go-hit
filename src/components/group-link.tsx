@@ -44,7 +44,7 @@ export function useGroupLink(scheduleId: string, isOn: boolean) {
     setBusy(false);
     return made;
   }
-  return { scheduleId, isOn: isOn || link !== null, link, busy, make, forget: () => setLink(null) };
+  return { scheduleId, isOn: isOn || link !== null, link, busy, make };
 }
 
 type Group = ReturnType<typeof useGroupLink>;
@@ -99,17 +99,20 @@ export function GroupLink({ group, begin, ...shared }: { group: Group; begin: Da
             Share the link
           </SubmitButton>
         </Busy>
-        <ActionForm
-          action={turnOffGroupLink}
-          question="Turn off the group link? Nobody else can join with it."
-          problem="Could not turn off the link. Try again."
-          onDone={group.forget}
-        >
-          <input type="hidden" name="scheduleId" value={group.scheduleId} />
-          <SubmitButton className={plainButton}>Turn off the link</SubmitButton>
-        </ActionForm>
         <span role="status">{copied && "Copied"}</span>
       </div>
     </div>
   );
 }
+
+/** On the page to edit a session, because a full session needs no care: nobody has to turn off its link. */
+export const TurnOffLink = ({ scheduleId }: { scheduleId: string }) => (
+  <ActionForm
+    action={turnOffGroupLink}
+    question="Turn off the group link? Nobody else can join with it."
+    problem="Could not turn off the link. Try again."
+  >
+    <input type="hidden" name="scheduleId" value={scheduleId} />
+    <SubmitButton className={plainButton}>Turn off the link</SubmitButton>
+  </ActionForm>
+);

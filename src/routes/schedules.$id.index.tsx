@@ -73,7 +73,7 @@ function Session({ schedule }: { schedule: Awaited<ReturnType<typeof getSchedule
           </Link>
           {mine && (
             <Link to="/schedules/$id/edit" params={{ id }} className={link}>
-              Edit
+              Edit / Cancel
             </Link>
           )}
         </div>

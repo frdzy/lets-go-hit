@@ -104,6 +104,10 @@ export const gameName = (format: Format) => (format === "either" ? "tennis" : fo
 
 export type Answer = "confirmed" | "declined";
 
+/** True when this person would have to wait after a yes. `players` includes them. */
+export const isFullFor = (format: Format, players: Player[]) =>
+  arrange(format, withAnswer(players, "confirmed")).waiting.some((player) => player.me);
+
 /** The answers that still make sense for this person, with the words for their button. */
 export function answersFor(format: Format, players: Player[]): { answer: Answer; label: string }[] {
   const me = players.find((player) => player.me);
@@ -111,8 +115,7 @@ export function answersFor(format: Format, players: Player[]): { answer: Answer;
   const yes = { answer: "confirmed", label: "I’m in" } as const;
   const no = { answer: "declined", label: "Can’t make it" } as const;
   if (me.status === "confirmed") return [no];
-  const isFull = arrange(format, withAnswer(players, "confirmed")).waiting.some((player) => player.me);
-  const first = isFull ? { ...yes, label: "Join the waitlist" } : yes;
+  const first = isFullFor(format, players) ? { ...yes, label: "Join the waitlist" } : yes;
   return me.status === "declined" ? [first] : [first, no];
 }
 

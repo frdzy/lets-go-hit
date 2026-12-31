@@ -66,7 +66,7 @@ async function isOpen(page: Page, name: string) {
   await page.keyboard.press("Escape");
   await expect(nav).toBeHidden();
 }
-/** What the page of a session has at its top: the way back, and "Edit" for its maker. */
+/** What the page of a session has at its top: the way back, and "Edit / Cancel" for its maker. */
 const top = (page: Page) => page.getByRole("navigation", { name: "Session" });
 const goBack = (page: Page) => top(page).getByRole("link", { name: "Calendar" }).click();
 
@@ -244,12 +244,12 @@ test("add a court and a session with a booking, change both, then delete all", a
   expect(new URL(way!).searchParams.get("destination")).toBe(`${court}, 1 Made-up Road`);
   await fits(page);
   // One link back takes the place of the bar at the top. On a large screen, the one on the left stays.
-  await expect(top(page).getByRole("link")).toHaveText(["Calendar", "Edit"]);
+  await expect(top(page).getByRole("link")).toHaveText(["Calendar", "Edit / Cancel"]);
   await expect(page.getByRole("button", { name: "Menu" })).toBeHidden();
   if (!isPhone()) await isOpen(page, "Calendar");
 
   // A new time for the session does not move the booking, so the page shows both
-  await page.getByRole("link", { name: "Edit" }).click();
+  await page.getByRole("link", { name: "Edit / Cancel" }).click();
   await expect(page.getByLabel("Begin")).toHaveValue("2035-03-04T18:30");
   await isOpen(page, "Calendar");
   await expect(page.getByLabel("Booked until")).toHaveValue("2035-03-04T20:00");
@@ -267,8 +267,14 @@ test("add a court and a session with a booking, change both, then delete all", a
 
   page.on("dialog", (dialog) => dialog.accept());
   await session.getByRole("link").first().click();
-  await page.getByRole("link", { name: "Edit" }).click();
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("link", { name: "Edit / Cancel" }).click();
+  // Nobody else is on the session, so there is nobody to tell.
+  await page.getByRole("button", { name: "Cancel session" }).click();
+  await expect(page.getByRole("region", { name: "Cancel this session?" })).not.toContainText("email");
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await page.getByRole("button", { name: "Cancel session" }).click();
+  await fits(page);
+  await page.getByRole("button", { name: "Yes, cancel it" }).click();
   await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
   await expect(session).toBeHidden();
 
@@ -378,7 +384,7 @@ test("a player sees a session and confirms, but cannot change it", async ({ page
   await expect(page.getByText("Olive organizes and booked the court.")).toBeVisible();
   // In reach without scrolling, also on a phone
   await expect(bar(page).getByRole("button").first()).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("link", { name: "Edit" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Edit / Cancel" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Delete" })).toBeHidden();
   // The other screen size can be first.
   const confirm = page.getByRole("button", { name: "I’m in" });
@@ -688,7 +694,7 @@ test("the menu closes with a press next to it", async ({ page }) => {
   await expect(nav).toBeHidden();
 });
 
-type Move = { part: "ball" | "link"; said: number; game: string };
+type Move = { part: "ball" | "link"; links: number; game: string };
 /** Notes each part of the picture that moves, with what the picture shows when it starts. */
 const noteMoves = (page: Page) =>
   page.addInitScript(() => {
@@ -696,11 +702,11 @@ const noteMoves = (page: Page) =>
     Element.prototype.animate = function (...how) {
       const { dataset } = document.documentElement;
       const picture = this.parentElement!;
-      const answers = [...picture.querySelectorAll("[data-answer]")];
+      const links = [...picture.querySelectorAll("[data-link]")];
       const move = {
         part: this.matches("[data-ball]") ? "ball" : "link",
-        said: answers.filter((answer) => Number(getComputedStyle(answer).opacity) > 0).length,
-        game: picture.querySelector("p")!.textContent,
+        links: links.filter((link) => Number(getComputedStyle(link).opacity) > 0).length,
+        game: picture.querySelector("[data-game]")!.textContent,
       };
       dataset.moves = JSON.stringify([...JSON.parse(dataset.moves ?? "[]"), move]);
       return animate.apply(this, how);
@@ -708,34 +714,35 @@ const noteMoves = (page: Page) =>
   });
 const moves = (page: Page) =>
   page.evaluate(() => JSON.parse(document.documentElement.dataset.moves ?? "[]") as Move[]);
-/** Each yes shows before its ball leaves, and the game counts it only after that. */
+/** The chats have the link before a ball leaves, and the game counts each player only after that. */
 const balls: Move[] = [
-  { part: "ball", said: 1, game: "Doubles: 1 of 4" },
-  { part: "ball", said: 2, game: "Doubles: 2 of 4" },
-  { part: "ball", said: 3, game: "Doubles: 3 of 4" },
-  { part: "ball", said: 4, game: "Full" },
+  { part: "ball", links: 3, game: "Doubles: 1 of 4" },
+  { part: "ball", links: 3, game: "Doubles: 2 of 4" },
+  { part: "ball", links: 3, game: "Doubles: 3 of 4" },
 ];
+const picture = (page: Page) => main(page).getByRole("img", { name: /^In Got a Court, you invite/ });
 
 test("a visitor sees how it works, for the kind of game that they choose", async ({ page }) => {
   await noteMoves(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Got a court?" })).toBeVisible();
-  const picture = main(page).getByRole("img", { name: /^One link goes to/ });
-  // It moves, up to the one who gets no place.
-  await expect(picture).toContainText("Doubles: 1 of 4");
-  await expect(picture).toContainText("Full. Zoe’s on the waitlist", { timeout: 15_000 });
-  const link: Move = { part: "link", said: 0, game: "Doubles: 1 of 4" };
+  // It moves, up to the last place.
+  await expect(picture(page)).toContainText("Invite to your court slot");
+  await expect(picture(page)).toContainText("Doubles: 1 of 4");
+  await expect(picture(page)).toContainText("Join until the court is filled");
+  await expect(picture(page)).toContainText("Ready to play!", { timeout: 15_000 });
+  const link: Move = { part: "link", links: 0, game: "Doubles: 1 of 4" };
   expect(await moves(page)).toEqual([link, link, link, ...balls]);
 
   const league = page.getByRole("button", { name: "Flex league" });
   await league.click();
   await expect(league).toHaveAttribute("aria-pressed", "true");
   await expect(main(page)).toContainText("Send your open time to everyone you still have to play.");
-  await expect(picture).toContainText("Singles: 1 of 2");
-  await expect(picture).toContainText("Full. Sam’s on the waitlist", { timeout: 10_000 });
+  await expect(picture(page)).toContainText("Singles: 1 of 2");
+  await expect(picture(page)).toContainText("Ready to play!", { timeout: 10_000 });
   await fits(page);
   // The choice stays.
-  await expect(picture).toContainText("Singles: 1 of 2");
+  await expect(picture(page)).toContainText("Singles: 1 of 2");
   await expect(league).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -743,10 +750,9 @@ test("only the ball moves for a visitor who wants less motion", async ({ page })
   await noteMoves(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const picture = main(page).getByRole("img", { name: /^One link goes to/ });
-  await expect(picture).toContainText("Doubles: 1 of 4");
-  await expect(picture).toContainText("Doubles: 2 of 4");
-  await expect(picture).toContainText("Full. Zoe’s on the waitlist", { timeout: 15_000 });
+  await expect(picture(page)).toContainText("Doubles: 1 of 4");
+  await expect(picture(page)).toContainText("Doubles: 2 of 4");
+  await expect(picture(page)).toContainText("Ready to play!", { timeout: 15_000 });
   expect(await moves(page)).toEqual(balls);
 });
 
@@ -803,6 +809,7 @@ test("a group joins with one link: someone new, then someone with an account", a
   await expect(waits).toBeVisible();
   await expect(page.getByLabel("Link")).toBeHidden();
   await invite(page, "Share the link");
+  await expect(page.getByRole("button", { name: "Turn off the link" })).toBeHidden();
   await expect(page.getByLabel("Link")).toHaveValue(/\/join#[\w-]{22}$/);
   const second = await page.getByLabel("Link").inputValue();
   expect(second).not.toBe(link);
@@ -810,6 +817,7 @@ test("a group joins with one link: someone new, then someone with an account", a
   for (const each of [link, second]) {
     await visitor.goto("/healthz");
     await visitor.goto(each);
+    await expect(visitor.getByRole("heading", { name: "This session is full" })).toBeVisible();
     await expect(visitor.getByRole("button", { name: "Join the waitlist" })).toBeVisible();
   }
 
@@ -820,8 +828,12 @@ test("a group joins with one link: someone new, then someone with an account", a
   await gus.goto(link);
   await expect(gus.getByRole("heading", { name: "You can’t join with this link" })).toBeVisible();
 
-  await invite(page, "Turn off the link");
-  await expect(page.getByRole("button", { name: "Share a link with a group" })).toBeVisible();
+  await page.getByRole("link", { name: "Edit / Cancel" }).click();
+  await page.getByRole("button", { name: "Turn off the link" }).click();
+  await expect(page.getByRole("button", { name: "Turn off the link" })).toBeHidden();
+  await page.getByRole("button", { name: "Cancel session" }).click();
+  await expect(page.getByText("The players don’t get an email, so tell them yourself.")).toBeVisible();
+  await page.getByRole("button", { name: "Keep it" }).click();
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
 });

@@ -74,5 +74,5 @@ To see what was sent, open the preview's logs in Cloudflare, under Workers & Pag
 - [ ] Show a card with the time and the court when a group link is posted in a chat. It needs a public ID in the link, with the secret still after `#`. See the [design](docs/superpowers/specs/2026-12-27-group-link-design.md).
 - [ ] Delete a team, or give it another captain. First decide who may see the names in its sessions after that.
 - [ ] Tell someone new about the yes or the no to them. Today they see it only when they look.
-- [ ] Tell the players when a session moves or is deleted. Today they see it only when they look.
+- [ ] Tell the players when a session moves or is canceled. Today they see it only when they look.
 - [ ] Invite by phone. The button only shows "coming soon". To count who wants it, look for `invite.phone_wanted` in the logs.

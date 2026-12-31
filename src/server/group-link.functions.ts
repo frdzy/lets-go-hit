@@ -9,7 +9,7 @@ import { groupLink, tellWaiting } from "./moved-up.server.ts";
 
 const problems = {
   over: "This session has begun, so the link would not work.",
-  links: "There are too many links. Turn them off, then make a new one.",
+  links: "There are too many links. Turn them off under Edit / Cancel, then make a new one.",
 };
 
 export const makeGroupLink = createServerFn({ method: "POST" })
